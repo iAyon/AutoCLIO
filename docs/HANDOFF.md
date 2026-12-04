@@ -270,15 +270,17 @@ Run from the repository root (`Columbia_Library/`):
 
 1. **Credentials & Token Hygiene (`src/redivis_connector.py`):**  
    `REDIVIS_API_TOKEN` is read strictly from environment variables (never hardcode tokens or personal `@columbia.edu` fallbacks in source). `.env` is ignored in `.gitignore`.
-2. **CLI Agents vs. Web Scoring Divergence:**  
-   `src/library_agent.py` and `src/graph_rag_agent.py` rank purely by raw cosine similarity (`sem_score`), ignoring keyword boosts and the RLHF `±0.04` cap used in `app.py`.
-3. **Embeddings Only Encode `description`:**  
-   Both `src/ingest_metadata.py` and `app.py` pass only `description` to BGE, omitting `title`, `platform`, and `program`. Embedding `f"{title}. {description}"` would strengthen zero-keyword semantic matches.
-4. **Remaining Ontology Edges (`docs/ontology.md`):**  
-   `HOSTED_ON`, `MANAGED_BY`, `TARGETS_PROGRAM`, and `MENTIONS` are now exported in `data/opencypher/edges.csv` and rendered in `/api/graph`, while `CREATED_BY` (`Libguide -> SubjectSpecialist`) and `RELEVANT_TO` (`Dataset -> AcademicProgram`) are not yet populated in source data.
-5. **No Database Persistence or Admin Authentication:**  
-   Runtime votes and Admin edits persist only to local `data/mock_graph_nodes.json`, and `/api/admin/*` endpoints lack UNI/CAS authentication.
-6. **Local Workspace Clutter:**  
+2. **Whole-File JSON Persistence & Concurrency (`app.py`):**  
+   `/api/feedback`, `/api/admin/datasets`, `/api/admin/libguides`, and `/api/admin/ingest` overwrite all of `data/mock_graph_nodes.json` on each request without file locking. Under concurrent traffic this risks lost updates, and container restarts wipe runtime votes.
+3. **Unauthenticated Admin APIs & Frontend Escaping (`app.py`, `static/app.js`):**  
+   `/api/admin/*` write/delete routes have no server-side auth (`switchRole` is client-side only). Additionally, `static/app.js` interpolates catalog fields into `.innerHTML` / inline `onclick` handlers without full HTML/attribute escaping, and `switchAdminTab()` uses the implicit global `event`.
+4. **Docker Container Server Command (`Dockerfile`):**  
+   `Dockerfile` ends with `CMD ["python", "app.py"]` (Flask dev server) instead of `gunicorn --bind 0.0.0.0:5000 --workers 1 --threads 4 --timeout 120 app:app`.
+5. **CLI Agents vs. Web Scoring Divergence & `description`-Only Embeddings:**  
+   `src/library_agent.py` and `src/graph_rag_agent.py` rank purely by raw cosine similarity (`sem_score`), ignoring keyword boosts and the RLHF `±0.04` cap used in `app.py`. Both `ingest_metadata.py` and `app.py` also embed only `description` rather than `f"{title}. {description}"`.
+6. **Remaining Ontology Edges & Mocked Integrations:**  
+   `HOSTED_ON`, `MANAGED_BY`, `TARGETS_PROGRAM`, and `MENTIONS` are exported in `data/opencypher/edges.csv` and rendered in `/api/graph`, while `CREATED_BY` (`Libguide -> SubjectSpecialist`) and `RELEVANT_TO` (`Dataset -> AcademicProgram`) are not yet populated, and `NeptuneGraphClient.simulate_neptune_response()` does not yet expand `mentions_datasets` neighbors. `/api/summarize`, `/api/admin/cypher`, and Redivis/CLIO/Springshare sync remain simulated/mocked.
+7. **Local Workspace Clutter:**  
    Temporary slide test scripts/outputs (`scratch/build_*.py`, etc.) may exist locally in untracked paths; keep repo pushes clean by tracking only production assets.
 
 ---
@@ -289,15 +291,15 @@ Run from the repository root (`Columbia_Library/`):
 | :--- | :--- | :--- |
 | `ModuleNotFoundError: No module named 'sentence_transformers'` when running `ingest_metadata.py` or `library_agent.py` | Only `requirements.txt` (lightweight web runtime) was installed. | Run `pip install -r requirements-ml.txt`. |
 | `POST /api/search` takes ~2–3s per request on Windows when using `localhost` | Python `requests` / PowerShell tries IPv6 `::1` before IPv4 `127.0.0.1` against Flask's IPv4 socket. | Use `http://127.0.0.1:5000` for scripts and load tests. |
-| Previously collected RLHF `upvotes`/`downvotes` vanished | `python src/ingest_metadata.py` overwrote `data/mock_graph_nodes.json` (note: `/api/admin/ingest` preserves votes). | Back up vote fields before running `ingest_metadata.py`, or migrate votes to Postgres/DynamoDB. |
+| Previously collected RLHF `upvotes`/`downvotes` vanished | `python src/ingest_metadata.py` overwrote `data/mock_graph_nodes.json` (note: `/api/admin/ingest` preserves votes). | Back up vote fields before running `ingest_metadata.py`, or migrate votes to SQLite/Postgres/DynamoDB. |
 | Unauthenticated HF Hub warning on startup | `HF_TOKEN` not set in `.env`. | Safe to ignore locally once weights are cached; set `HF_TOKEN` to avoid rate limits. |
 
 ---
 
 ## 9. Recommended Roadmap for the Next Student
 
-1. **Unify CLI & Web Scoring + Richer Embeddings (Week 1):** Move `_score_components` / `extract_query_keywords` into a shared `src/` helper and embed `f"{title}. {description}"`.
-2. **Switch Redivis & Springshare from Mock to Live:** Wire `_fetch_live_redivis_api()` into `RedivisAPIConnector` (using a scoped CUIT/RDS token via `.env`) and implement real Springshare LibGuides v1.2 + CLIO MARC/Blacklight API fetchers.
+1. **Harden Runtime, Auth & UI (Week 1):** Switch `Dockerfile` `CMD` to `gunicorn` (`--workers 1 --threads 4`), add `ADMIN_API_KEY` or UNI/CAS auth on `/api/admin/*`, and add proper HTML/attribute escaping in `static/app.js`.
+2. **Unify CLI & Web Scoring + Richer Embeddings:** Move `_score_components` / `extract_query_keywords` into a shared `src/` helper used by `app.py`, `library_agent.py`, and `graph_rag_agent.py`, and embed `f"{title}. {description}"`.
 3. **Log Contextual RLHF & Persist Votes in a DB:** Move vote counts + `(query, item_id, vote, timestamp)` logs from `mock_graph_nodes.json` into SQLite/Postgres/DynamoDB so full re-ingestion never resets feedback and contextual reranking becomes possible.
-4. **Wire Real LLM Synthesis & Multilingual Translation:** Connect `/api/summarize` to Columbia-approved OpenAI/Bedrock or local Ollama inference, and enable multilingual embeddings (`BAAI/bge-m3`) or query translation.
-5. **Connect Real AWS Neptune + UNI Auth:** Add `CREATED_BY` and `RELEVANT_TO` edges, replace `simulate_neptune_response()` and `/api/admin/cypher` mocks with SigV4 `boto3`/`requests` calls to `NEPTUNE_ENDPOINT`, and gate `/api/admin/*` behind Columbia UNI / CAS authentication.
+4. **Switch Redivis, CLIO, & Springshare from Mock to Live:** Wire `_fetch_live_redivis_api()` into `RedivisAPIConnector` (using a scoped CUIT/RDS token via `.env`) and implement real Springshare LibGuides v1.2 + CLIO MARC/Blacklight API fetchers.
+5. **Wire Live LLM Synthesis, Multilingual Search, & Real AWS Neptune:** Connect `/api/summarize` to Columbia-approved OpenAI/Bedrock or local Ollama inference, enable multilingual embeddings (`BAAI/bge-m3`) or query translation, add `CREATED_BY` / `RELEVANT_TO` ontology edges, and replace `simulate_neptune_response()` / `/api/admin/cypher` mocks with SigV4 `boto3`/`requests` calls to `NEPTUNE_ENDPOINT`.

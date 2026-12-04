@@ -85,6 +85,8 @@ This guide details how to deploy the **Columbia Library Data Graph** application
 
 ## Phase 3: Push Docker Image to Amazon ECR
 
+> **Runtime Note:** `Dockerfile` installs `requirements-ml.txt` (including `sentence-transformers`) so the image can rebuild embeddings at container build time, while AWS App Runner's Python buildpack uses slim `requirements.txt` + precomputed vectors in `data/mock_graph_nodes.json` (falling back safely to `FallbackEmbeddingModel`). Before heavy production traffic on ECS/Docker, update `Dockerfile`'s `CMD` from `python app.py` to `gunicorn --bind 0.0.0.0:5000 --workers 1 --threads 4 --timeout 120 app:app` and add authentication in front of `/api/admin/*` routes.
+
 1. **Create ECR Repository**:
    ```bash
    aws ecr create-repository --repository-name columbia-library-datagraph
