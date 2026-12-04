@@ -117,7 +117,7 @@ def export_opencypher(data_path: str = "data/mock_graph_nodes.json", out_dir: st
     # 5. Export Standalone Escaped Cypher Seed File
     cypher_seed = os.path.join(out_dir, "seed_graph.cypher")
     with open(cypher_seed, "w", encoding="utf-8") as f:
-        f.write("// Columbia Library Knowledge Graph Seed Queries (OpenCypher / Neo4j / AWS Neptune)\n\n")
+        f.write("// AutoCLIO Knowledge Graph Seed Queries (OpenCypher / Neo4j / AWS Neptune)\n\n")
 
         for ds in datasets:
             f.write(

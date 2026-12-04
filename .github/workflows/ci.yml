@@ -1,4 +1,4 @@
-name: CI Pipeline - Columbia Library Data Graph
+name: CI Pipeline - AutoCLIO
 
 on:
   push:

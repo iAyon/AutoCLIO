@@ -1,11 +1,11 @@
 {
-  "ServiceName": "columbia-library-datagraph",
+  "ServiceName": "autoclio",
   "SourceConfiguration": {
     "AuthenticationConfiguration": {
       "ConnectionArn": "arn:aws:apprunner:us-east-1:682033467946:connection/Hackathon_Resilience_Agent_v2/a78b672840d544f2a3573677a6b9d3cf"
     },
     "CodeRepository": {
-      "RepositoryUrl": "https://github.com/iAyon/ColumbiaLibraryDataGraph",
+      "RepositoryUrl": "https://github.com/iAyon/AutoCLIO",
       "SourceCodeVersion": {
         "Type": "BRANCH",
         "Value": "main"

@@ -8,7 +8,7 @@
 
 # Step-by-Step AWS Deployment Guide
 
-This guide details how to deploy the **Columbia Library Data Graph** application and Knowledge Graph onto AWS using **AWS Neptune**, **Amazon ECR**, and **AWS ECS Fargate**.
+This guide details how to deploy the **AutoCLIO** application and Knowledge Graph onto AWS using **AWS Neptune**, **Amazon ECR**, and **AWS ECS Fargate**.
 
 ---
 
@@ -29,7 +29,7 @@ This guide details how to deploy the **Columbia Library Data Graph** application
   |                           AWS ECS FARGATE SERVICE                                |
   |                                                                                  |
   |  +----------------------------------------------------------------------------+  |
-  |  | Docker Container: ColumbiaLibraryDataGraph (Flask + BAAI/bge-small-en-v1.5)  |  |
+  |  | Docker Container: AutoCLIO (Flask / Gunicorn + BAAI/bge-small-en-v1.5)       |  |
   |  +----------------------------------------------------------------------------+  |
   +----------------------------------------------------------------------------------+
                                           |
@@ -89,7 +89,7 @@ This guide details how to deploy the **Columbia Library Data Graph** application
 
 1. **Create ECR Repository**:
    ```bash
-   aws ecr create-repository --repository-name columbia-library-datagraph
+   aws ecr create-repository --repository-name autoclio
    ```
 2. **Authenticate Docker to ECR**:
    ```bash
@@ -97,12 +97,12 @@ This guide details how to deploy the **Columbia Library Data Graph** application
    ```
 3. **Build & Tag Docker Image**:
    ```bash
-   docker build -t columbia-library-datagraph .
-   docker tag columbia-library-datagraph:latest YOUR_ACCOUNT_ID.dkr.ecr.us-east-1.amazonaws.com/columbia-library-datagraph:latest
+   docker build -t autoclio .
+   docker tag autoclio:latest YOUR_ACCOUNT_ID.dkr.ecr.us-east-1.amazonaws.com/autoclio:latest
    ```
 4. **Push Image to ECR**:
    ```bash
-   docker push YOUR_ACCOUNT_ID.dkr.ecr.us-east-1.amazonaws.com/columbia-library-datagraph:latest
+   docker push YOUR_ACCOUNT_ID.dkr.ecr.us-east-1.amazonaws.com/autoclio:latest
    ```
 
 ---
@@ -113,13 +113,13 @@ This guide details how to deploy the **Columbia Library Data Graph** application
    - Go to **Amazon ECS** -> **Task Definitions** -> **Create new Task Definition**.
    - **Launch Type**: `Fargate`
    - **CPU / Memory**: `1 vCPU / 2 GB RAM`
-   - **Container Image**: `YOUR_ACCOUNT_ID.dkr.ecr.us-east-1.amazonaws.com/columbia-library-datagraph:latest`
+   - **Container Image**: `YOUR_ACCOUNT_ID.dkr.ecr.us-east-1.amazonaws.com/autoclio:latest`
    - **Port Mappings**: Port `5000`
    - **Environment Variables**:
      - `NEPTUNE_ENDPOINT` = `https://YOUR-NEPTUNE-ENDPOINT:8182`
      - `REDIVIS_API_TOKEN` = `your_redivis_token_here`
 
 2. **Run ECS Service**:
-   - Create an ECS Cluster `columbia-library-cluster`.
+   - Create an ECS Cluster `autoclio-cluster`.
    - Launch Service using Fargate with an **Application Load Balancer (ALB)**.
    - Access the live web application on your ALB DNS URL!

@@ -2,11 +2,11 @@
 Param(
     [string]$AWS_REGION = "us-east-1",
     [string]$AWS_ACCOUNT_ID = "YOUR_ACCOUNT_ID",
-    [string]$REPO_NAME = "columbia-library-datagraph"
+    [string]$REPO_NAME = "autoclio"
 )
 
 Write-Host "=======================================================" -ForegroundColor Cyan
-Write-Host " Columbia Library Data Graph - AWS Deployment Script   " -ForegroundColor Cyan
+Write-Host " AutoCLIO - AWS Deployment Script                      " -ForegroundColor Cyan
 Write-Host "=======================================================" -ForegroundColor Cyan
 
 $ECR_URL = "$AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com"

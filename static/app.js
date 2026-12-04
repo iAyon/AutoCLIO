@@ -1,4 +1,4 @@
-// Columbia Library Data Graph Application Controller (AI CoP Architecture)
+// AutoCLIO Application Controller (AI CoP Architecture)
 
 let currentRole = 'user';
 let currentComputeMode = 'Cloud LLM (OpenAI GPT-4 / AWS Bedrock)';

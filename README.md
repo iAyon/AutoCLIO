@@ -1,6 +1,6 @@
-# Columbia Library Data Graph
+# AutoCLIO (Columbia Library Knowledge Graph)
 
-This repository contains the architecture and web platform for the **Columbia Library Data Graph** project, a GraphRAG discovery system designed to solve data fragmentation across Columbia University Libraries resources (**CLIO**, **Redivis / Columbia Data Platform**, **Springshare Libguides**, and **open-source datasets**).
+This repository ([`iAyon/AutoCLIO`](https://github.com/iAyon/AutoCLIO)) contains the architecture and web platform for **AutoCLIO** (formerly *Columbia Library Data Graph*), a GraphRAG discovery system designed to solve data fragmentation across Columbia University Libraries resources (**CLIO**, **Redivis / Columbia Data Platform**, **Springshare Libguides**, and **open-source datasets**).
 
 This architecture adapts the agentic Knowledge Graph (KG) patterns established in the **AutoClimDS** project, upgrading retrieval with dense `BAAI/bge-small-en-v1.5` semantic embeddings, lexical keyword boosting, and a bounded RLHF human-feedback loop (`±0.04`).
 

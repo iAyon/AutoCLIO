@@ -1,8 +1,9 @@
-# Columbia Library Data Graph — Handoff Runbook
+# AutoCLIO — Handoff Runbook
 
+**Repository:** `https://github.com/iAyon/AutoCLIO` *(formerly `ColumbiaLibraryDataGraph` / "Columbia Library Data Graph")*  
 **Author:** Ayon Roy  
 **Date:** December 2026  
-**Purpose:** Operational, architectural, and troubleshooting handoff so an incoming student can run, update, validate, and continue building the **Columbia Library Data Graph** platform without prior context.
+**Purpose:** Operational, architectural, and troubleshooting handoff so an incoming student can run, update, validate, and continue building **AutoCLIO** without prior context.
 
 This project adapts the agentic Knowledge Graph (KG) patterns from **AutoClimDS** to solve data fragmentation across Columbia University Libraries (**CLIO**, **Redivis / Columbia Data Platform**, **Springshare Libguides**, and **open-source datasets**).
 
@@ -141,7 +142,7 @@ adjusted_score = min(0.999, round(sem_score + kw_boost + fb_boost, 4))
 ## 4. KG Update Runbook (Sources, Script Order, Adding Datasets, Validation)
 
 ### Exact Script Execution Order
-Run from the repository root (`Columbia_Library/`):
+Run from the repository root (`AutoCLIO/`):
 
 1. **(Optional) Back up accumulated RLHF votes**  
    *Warning:* Step 2 overwrites `data/mock_graph_nodes.json` and resets `upvotes`/`downvotes` back to `0`! Record or back up vote counts from `data/mock_graph_nodes.json` first if needed.

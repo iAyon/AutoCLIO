@@ -1,4 +1,4 @@
-// Columbia Library Knowledge Graph Seed Queries (OpenCypher / Neo4j / AWS Neptune)
+// AutoCLIO Knowledge Graph Seed Queries (OpenCypher / Neo4j / AWS Neptune)
 
 CREATE (d:Dataset {id: 'clio_965_numeric', title: 'Numeric Data Collection (965DataGate)', platform: 'CLIO Catalog', access_level: 'Columbia-Licensed'});
 CREATE (d:Dataset {id: 'clio_965_polls', title: 'Public Opinion Poll Data Collection (965DataGate)', platform: 'CLIO Catalog', access_level: 'Columbia-Licensed'});
