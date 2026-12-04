@@ -5,7 +5,6 @@ import time
 import numpy as np
 from flask import Flask, request, jsonify, send_from_directory
 from flask_cors import CORS
-from sentence_transformers import SentenceTransformer
 from src.neptune_client import NeptuneGraphClient
 
 # Ensure UTF-8 output encoding across environments
@@ -45,6 +44,7 @@ def get_embedding_model():
     global _embedding_model
     if _embedding_model is None:
         try:
+            from sentence_transformers import SentenceTransformer
             print(f"Loading Embedding Model: {EMBEDDING_MODEL_NAME}...")
             _embedding_model = SentenceTransformer(EMBEDDING_MODEL_NAME)
         except Exception as e:
