@@ -43,23 +43,29 @@ Columbia Library affiliates face a fragmented data ecosystem:
 
 ## Setup and Quick Start
 
-1. **Install dependencies** (use `requirements-ml.txt` for local BGE embeddings & ingestion scripts; `requirements.txt` is kept slim for cloud web runtimes):
+1. **Clone the repository:**
+   ```bash
+   git clone https://github.com/iAyon/AutoCLIO.git
+   cd AutoCLIO
+   ```
+
+2. **Install dependencies** (use `requirements-ml.txt` for local BGE embeddings & ingestion scripts; `requirements.txt` is kept slim for cloud web runtimes):
    ```bash
    pip install -r requirements-ml.txt
    ```
 
-2. **Rebuild the Knowledge Graph & OpenCypher exports (optional — prebuilt data is included):**
+3. **Rebuild the Knowledge Graph & OpenCypher exports (optional — prebuilt data is included):**
    ```bash
    python src/ingest_metadata.py
    python src/export_opencypher.py
    ```
 
-3. **Run the verification suite:**
+4. **Run the verification suite:**
    ```bash
    python -m unittest -v tests/test_graph_rag.py
    ```
 
-4. **Launch the Web Application:**
+5. **Launch the Web Application:**
    ```bash
    python app.py
    ```

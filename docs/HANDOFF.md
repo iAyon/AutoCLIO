@@ -12,6 +12,7 @@ This project adapts the agentic Knowledge Graph (KG) patterns from **AutoClimDS*
 ## 1. Quick Start & Repository Architecture
 
 ### Prerequisites
+* **Clone repo:** `git clone https://github.com/iAyon/AutoCLIO.git && cd AutoCLIO`
 * **Python 3.11** (tested locally on Python 3.11.9 and `python:3.11-slim` in Docker/CI)
 * **Install dependencies:**
   * `requirements.txt` contains lightweight runtime packages (`flask`, `flask-cors`, `gunicorn`, `numpy`) so AWS App Runner boots quickly using precomputed embeddings and `FallbackEmbeddingModel`.
