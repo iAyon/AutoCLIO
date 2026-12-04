@@ -3,6 +3,16 @@
 let currentRole = 'user';
 let currentComputeMode = 'Cloud LLM (OpenAI GPT-4 / AWS Bedrock)';
 let graphSimulation = null;
+const resultsRegistry = new Map();
+
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
 
 document.addEventListener('DOMContentLoaded', () => {
   fetchStats();
@@ -52,11 +62,13 @@ async function switchComputeMode(mode) {
 }
 
 // Admin Tab Switching
-function switchAdminTab(tabId) {
+function switchAdminTab(tabId, btnEl) {
   document.querySelectorAll('.admin-tabs .tab-btn').forEach(btn => btn.classList.remove('active'));
   document.querySelectorAll('.tab-content').forEach(tab => tab.classList.remove('active'));
 
-  event.currentTarget.classList.add('active');
+  if (btnEl) {
+    btnEl.classList.add('active');
+  }
   document.getElementById(tabId).classList.add('active');
 }
 
@@ -129,14 +141,25 @@ async function sendFeedback(itemId, voteType) {
       body: JSON.stringify({ id: itemId, vote: voteType })
     });
     const data = await res.json();
-    
-    // Update upvote button count UI
-    const btn = document.getElementById(`upvote-btn-${itemId}`);
-    if (btn && data.upvotes !== undefined) {
-      btn.innerHTML = `<i class="fa-solid fa-thumbs-up" style="color: var(--success-emerald);"></i> Helpful (${data.upvotes})`;
+
+    const upBtn = document.getElementById(`upvote-btn-${itemId}`);
+    if (upBtn && data.upvotes !== undefined) {
+      upBtn.innerHTML = `<i class="fa-solid fa-thumbs-up" style="color: var(--success-emerald);"></i> Helpful (${data.upvotes})`;
+    }
+    const downBtn = document.getElementById(`downvote-btn-${itemId}`);
+    if (downBtn && data.downvotes !== undefined && voteType === 'downvote') {
+      downBtn.innerHTML = `<i class="fa-solid fa-thumbs-down" style="color: #ef4444;"></i> (${data.downvotes})`;
     }
   } catch (err) {
     console.error("Feedback error", err);
+  }
+}
+
+// AI Summary Modal Opener (lookup from registry avoids HTML attribute quote breakage)
+function openAISummaryById(itemId) {
+  const item = resultsRegistry.get(itemId);
+  if (item) {
+    openAISummary(item.title || '', item.description || '');
   }
 }
 
@@ -164,7 +187,9 @@ async function openAISummary(title, description) {
     const list = document.getElementById('ai-recommendations-list');
     list.innerHTML = '';
     (data.usage_recommendations || []).forEach(rec => {
-      list.innerHTML += `<li>${rec}</li>`;
+      const li = document.createElement('li');
+      li.textContent = rec;
+      list.appendChild(li);
     });
   } catch (err) {
     document.getElementById('ai-summary-text').innerText = "Failed to generate AI synthesis.";
@@ -197,19 +222,19 @@ function renderSearchResults(data) {
       alertMarkup = `
         <div class="agent-alert restricted">
           <strong><i class="fa-solid fa-triangle-exclamation"></i> AGENT ALERT: RESTRICTED ACCESS DATASET</strong>
-          <span>Hosted on <strong>${topMatch.platform}</strong>. Excluded from default CLIO catalog search.</span>
+          <span>Hosted on <strong>${escapeHtml(topMatch.platform)}</strong>. Excluded from default CLIO catalog search.</span>
           <div style="margin-top: 0.5rem; padding: 0.4rem 0.6rem; background: rgba(0,0,0,0.25); border-radius: 6px; font-size: 0.8rem; line-height: 1.4;">
             <strong style="color: #fbbf24;"><i class="fa-solid fa-route"></i> How to Access & Navigate:</strong>
             <ol style="margin: 0.25rem 0 0 1.1rem; padding: 0; color: #e2e8f0;">
               <li>Click the <strong>Request Access on Redivis</strong> button below to open the dataset workspace.</li>
               <li>Log in with your Columbia UNI credentials.</li>
-              <li>Submit your project Data Use Agreement (DUA) to custodian <strong>${topMatch.manager || 'Data Manager'}</strong> for approval.</li>
+              <li>Submit your project Data Use Agreement (DUA) to custodian <strong>${escapeHtml(topMatch.manager || 'Data Manager')}</strong> for approval.</li>
             </ol>
           </div>
         </div>
       `;
       directLinkBtn = `
-        <a href="${topMatch.url || 'https://columbia.redivis.com'}" target="_blank" class="btn btn-sm" style="background: linear-gradient(135deg, #f59e0b, #d97706); color: #fff; text-decoration: none; font-weight: 600; display: inline-flex; align-items: center; gap: 0.4rem;">
+        <a href="${escapeHtml(topMatch.url || 'https://columbia.redivis.com')}" target="_blank" class="btn btn-sm" style="background: linear-gradient(135deg, #f59e0b, #d97706); color: #fff; text-decoration: none; font-weight: 600; display: inline-flex; align-items: center; gap: 0.4rem;">
           <i class="fa-solid fa-lock-open"></i> Request Access on Redivis ↗
         </a>
       `;
@@ -223,15 +248,15 @@ function renderSearchResults(data) {
             <strong style="color: #38bdf8;"><i class="fa-solid fa-route"></i> How to Access & Navigate:</strong>
             <ol style="margin: 0.25rem 0 0 1.1rem; padding: 0; color: #e2e8f0;">
               <li>Click <strong>Open Resource</strong> below to access the dataset directly.</li>
-              ${topMatch.index_key ? `<li>In CLIO, use key index <code>${topMatch.index_key}</code> to retrieve catalog files.</li>` : '<li>Log in with your Columbia UNI if prompted.</li>'}
+              ${topMatch.index_key ? `<li>In CLIO, use key index <code>${escapeHtml(topMatch.index_key)}</code> to retrieve catalog files.</li>` : '<li>Log in with your Columbia UNI if prompted.</li>'}
               <li>Download tables, spatial layers, or query via API directly.</li>
             </ol>
           </div>
         </div>
       `;
       directLinkBtn = `
-        <a href="${topMatch.url || 'https://clio.columbia.edu'}" target="_blank" class="btn btn-sm btn-primary" style="text-decoration: none; font-weight: 600; display: inline-flex; align-items: center; gap: 0.4rem;">
-          <i class="fa-solid fa-arrow-up-right-from-square"></i> Open Resource (${topMatch.platform || 'Direct'}) ↗
+        <a href="${escapeHtml(topMatch.url || 'https://clio.columbia.edu')}" target="_blank" class="btn btn-sm btn-primary" style="text-decoration: none; font-weight: 600; display: inline-flex; align-items: center; gap: 0.4rem;">
+          <i class="fa-solid fa-arrow-up-right-from-square"></i> Open Resource (${escapeHtml(topMatch.platform || 'Direct')}) ↗
         </a>
       `;
     }
@@ -239,7 +264,7 @@ function renderSearchResults(data) {
     alertMarkup = `
       <div class="agent-alert licensed">
         <strong><i class="fa-solid fa-lightbulb"></i> CURATED RESEARCH LIBGUIDE</strong>
-        <span>Targeted for program: <strong>${topMatch.program || 'General'}</strong>. Refer to guide tabs for analysis workflows.</span>
+        <span>Targeted for program: <strong>${escapeHtml(topMatch.program || 'General')}</strong>. Refer to guide tabs for analysis workflows.</span>
         <div style="margin-top: 0.5rem; padding: 0.4rem 0.6rem; background: rgba(0,0,0,0.25); border-radius: 6px; font-size: 0.8rem; line-height: 1.4;">
           <strong style="color: #38bdf8;"><i class="fa-solid fa-route"></i> How to Access & Navigate:</strong>
           <ol style="margin: 0.25rem 0 0 1.1rem; padding: 0; color: #e2e8f0;">
@@ -250,7 +275,7 @@ function renderSearchResults(data) {
       </div>
     `;
     directLinkBtn = `
-      <a href="${topMatch.url || 'https://guides.library.columbia.edu'}" target="_blank" class="btn btn-sm btn-primary" style="text-decoration: none; font-weight: 600; display: inline-flex; align-items: center; gap: 0.4rem;">
+      <a href="${escapeHtml(topMatch.url || 'https://guides.library.columbia.edu')}" target="_blank" class="btn btn-sm btn-primary" style="text-decoration: none; font-weight: 600; display: inline-flex; align-items: center; gap: 0.4rem;">
         <i class="fa-solid fa-book-open"></i> View Columbia Libguide ↗
       </a>
     `;
@@ -261,27 +286,27 @@ function renderSearchResults(data) {
   const cardHtml = `
     <div class="match-card top-match">
       <div class="match-header">
-        <div class="match-title">[${topMatch.type}] ${topMatch.title}</div>
+        <div class="match-title">[${escapeHtml(topMatch.type)}] ${escapeHtml(topMatch.title)}</div>
         <span class="score-badge"><i class="fa-solid fa-bullseye"></i> ${(topMatch.score * 100).toFixed(1)}% Match</span>
       </div>
-      <p class="match-desc">${topMatch.description}</p>
+      <p class="match-desc">${escapeHtml(topMatch.description)}</p>
       ${alertMarkup}
-      ${cypherQuery ? `<div class="cypher-box"><strong>AWS Neptune Cypher Traversal:</strong><br>${cypherQuery}</div>` : ''}
+      ${cypherQuery ? `<div class="cypher-box"><strong>AWS Neptune Cypher Traversal:</strong><br>${escapeHtml(cypherQuery)}</div>` : ''}
 
       <!-- AI CoP Actions Toolbar -->
       <div class="card-actions" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.75rem;">
         <div class="feedback-buttons">
-          <button id="upvote-btn-${topMatch.id}" class="vote-btn" onclick="sendFeedback('${topMatch.id}', 'upvote')">
+          <button id="upvote-btn-${escapeHtml(topMatch.id)}" class="vote-btn" onclick="sendFeedback('${escapeHtml(topMatch.id)}', 'upvote')">
             <i class="fa-solid fa-thumbs-up"></i> Helpful (${topMatch.upvotes || 0})
           </button>
-          <button class="vote-btn" onclick="sendFeedback('${topMatch.id}', 'downvote')">
-            <i class="fa-solid fa-thumbs-down"></i>
+          <button id="downvote-btn-${escapeHtml(topMatch.id)}" class="vote-btn" onclick="sendFeedback('${escapeHtml(topMatch.id)}', 'downvote')">
+            <i class="fa-solid fa-thumbs-down"></i>${topMatch.downvotes ? ` (${topMatch.downvotes})` : ''}
           </button>
         </div>
 
         <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
           ${directLinkBtn}
-          <button class="btn btn-sm btn-accent" onclick="openAISummary('${topMatch.title.replace(/'/g, "\\'")}', '${topMatch.description.replace(/'/g, "\\'")}')">
+          <button class="btn btn-sm btn-accent" onclick="openAISummaryById('${escapeHtml(topMatch.id)}')">
             <i class="fa-solid fa-wand-magic-sparkles"></i> AI Synthesis & Guidelines
           </button>
         </div>
@@ -289,6 +314,8 @@ function renderSearchResults(data) {
     </div>
   `;
 
+  resultsRegistry.clear();
+  resultsRegistry.set(topMatch.id, topMatch);
   container.insertAdjacentHTML('beforeend', cardHtml);
 
   // Render secondary matches
@@ -296,19 +323,20 @@ function renderSearchResults(data) {
   if (otherMatches.length > 0) {
     container.insertAdjacentHTML('beforeend', `<h4 style="margin-top: 1rem; color: var(--text-muted); font-size: 0.85rem;">Other Relevant Matches</h4>`);
     otherMatches.forEach(item => {
+      resultsRegistry.set(item.id, item);
       const itemUrl = item.url || (item.type === 'Libguide' ? 'https://guides.library.columbia.edu' : 'https://clio.columbia.edu');
       container.insertAdjacentHTML('beforeend', `
         <div class="match-card" style="padding: 0.85rem;">
           <div class="match-header">
-            <div class="match-title" style="font-size: 0.95rem;">[${item.type}] ${item.title}</div>
+            <div class="match-title" style="font-size: 0.95rem;">[${escapeHtml(item.type)}] ${escapeHtml(item.title)}</div>
             <span class="score-badge" style="font-size: 0.7rem;">${(item.score * 100).toFixed(1)}%</span>
           </div>
-          <p class="match-desc" style="font-size: 0.8rem; margin: 0.25rem 0;">${item.description}</p>
+          <p class="match-desc" style="font-size: 0.8rem; margin: 0.25rem 0;">${escapeHtml(item.description)}</p>
           <div style="display: flex; justify-content: flex-end; gap: 0.4rem; margin-top: 0.4rem;">
-            <a href="${itemUrl}" target="_blank" class="btn btn-sm btn-outline" style="padding: 0.2rem 0.5rem; font-size: 0.75rem; text-decoration: none;">
+            <a href="${escapeHtml(itemUrl)}" target="_blank" class="btn btn-sm btn-outline" style="padding: 0.2rem 0.5rem; font-size: 0.75rem; text-decoration: none;">
               <i class="fa-solid fa-arrow-up-right-from-square"></i> Open ↗
             </a>
-            <button class="btn btn-sm btn-outline" style="padding: 0.2rem 0.5rem; font-size: 0.75rem;" onclick="openAISummary('${item.title.replace(/'/g, "\\'")}', '${item.description.replace(/'/g, "\\'")}')">
+            <button class="btn btn-sm btn-outline" style="padding: 0.2rem 0.5rem; font-size: 0.75rem;" onclick="openAISummaryById('${escapeHtml(item.id)}')">
               <i class="fa-solid fa-wand-magic-sparkles"></i> AI Summary
             </button>
           </div>
@@ -438,14 +466,14 @@ async function loadAdminDatasets() {
     datasets.forEach(ds => {
       tbody.innerHTML += `
         <tr>
-          <td><code>${ds.id}</code></td>
-          <td><strong>${ds.title}</strong></td>
-          <td><span class="badge badge-accent">${ds.platform || 'CLIO'}</span></td>
-          <td><span class="badge ${ds.access_level === 'Restricted' ? 'badge-warning' : 'badge-success'}">${ds.access_level}</span></td>
-          <td>${ds.manager || 'N/A'}</td>
-          <td>${ds.language || 'English'}</td>
+          <td><code>${escapeHtml(ds.id)}</code></td>
+          <td><strong>${escapeHtml(ds.title)}</strong></td>
+          <td><span class="badge badge-accent">${escapeHtml(ds.platform || 'CLIO')}</span></td>
+          <td><span class="badge ${ds.access_level === 'Restricted' ? 'badge-warning' : 'badge-success'}">${escapeHtml(ds.access_level)}</span></td>
+          <td>${escapeHtml(ds.manager || 'N/A')}</td>
+          <td>${escapeHtml(ds.language || 'English')}</td>
           <td>
-            <button class="btn btn-sm btn-danger" onclick="deleteDataset('${ds.id}')"><i class="fa-solid fa-trash"></i> Delete</button>
+            <button class="btn btn-sm btn-danger" onclick="deleteDataset('${escapeHtml(ds.id)}')"><i class="fa-solid fa-trash"></i> Delete</button>
           </td>
         </tr>
       `;
@@ -468,12 +496,12 @@ async function loadAdminLibguides() {
     libguides.forEach(lg => {
       tbody.innerHTML += `
         <tr>
-          <td><code>${lg.id}</code></td>
-          <td><strong>${lg.title}</strong></td>
-          <td><span class="badge badge-accent">${lg.program || 'General'}</span></td>
-          <td>${lg.description}</td>
+          <td><code>${escapeHtml(lg.id)}</code></td>
+          <td><strong>${escapeHtml(lg.title)}</strong></td>
+          <td><span class="badge badge-accent">${escapeHtml(lg.program || 'General')}</span></td>
+          <td>${escapeHtml(lg.description)}</td>
           <td>
-            <button class="btn btn-sm btn-danger" onclick="deleteLibguide('${lg.id}')"><i class="fa-solid fa-trash"></i> Delete</button>
+            <button class="btn btn-sm btn-danger" onclick="deleteLibguide('${escapeHtml(lg.id)}')"><i class="fa-solid fa-trash"></i> Delete</button>
           </td>
         </tr>
       `;

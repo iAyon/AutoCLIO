@@ -273,15 +273,13 @@ Run from the repository root (`AutoCLIO/`):
    `REDIVIS_API_TOKEN` is read strictly from environment variables (never hardcode tokens or personal `@columbia.edu` fallbacks in source). `.env` is ignored in `.gitignore`.
 2. **Whole-File JSON Persistence & Concurrency (`app.py`):**  
    `/api/feedback`, `/api/admin/datasets`, `/api/admin/libguides`, and `/api/admin/ingest` overwrite all of `data/mock_graph_nodes.json` on each request without file locking. Under concurrent traffic this risks lost updates, and container restarts wipe runtime votes.
-3. **Unauthenticated Admin APIs & Frontend Escaping (`app.py`, `static/app.js`):**  
-   `/api/admin/*` write/delete routes have no server-side auth (`switchRole` is client-side only). Additionally, `static/app.js` interpolates catalog fields into `.innerHTML` / inline `onclick` handlers without full HTML/attribute escaping, and `switchAdminTab()` uses the implicit global `event`.
-4. **Docker Container Server Command (`Dockerfile`):**  
-   `Dockerfile` ends with `CMD ["python", "app.py"]` (Flask dev server) instead of `gunicorn --bind 0.0.0.0:5000 --workers 1 --threads 4 --timeout 120 app:app`.
-5. **CLI Agents vs. Web Scoring Divergence & `description`-Only Embeddings:**  
+3. **Unauthenticated Admin APIs (`app.py`):**  
+   `/api/admin/*` write/delete routes have no server-side auth (`switchRole` in `static/app.js` is client-side only). Gate admin routes before public production deployment.
+4. **CLI Agents vs. Web Scoring Divergence & `description`-Only Embeddings:**  
    `src/library_agent.py` and `src/graph_rag_agent.py` rank purely by raw cosine similarity (`sem_score`), ignoring keyword boosts and the RLHF `±0.04` cap used in `app.py`. Both `ingest_metadata.py` and `app.py` also embed only `description` rather than `f"{title}. {description}"`.
-6. **Remaining Ontology Edges & Mocked Integrations:**  
-   `HOSTED_ON`, `MANAGED_BY`, `TARGETS_PROGRAM`, and `MENTIONS` are exported in `data/opencypher/edges.csv` and rendered in `/api/graph`, while `CREATED_BY` (`Libguide -> SubjectSpecialist`) and `RELEVANT_TO` (`Dataset -> AcademicProgram`) are not yet populated, and `NeptuneGraphClient.simulate_neptune_response()` does not yet expand `mentions_datasets` neighbors. `/api/summarize`, `/api/admin/cypher`, and Redivis/CLIO/Springshare sync remain simulated/mocked.
-7. **Local Workspace Clutter:**  
+5. **Remaining Ontology Edges & Mocked Integrations:**  
+   `HOSTED_ON`, `MANAGED_BY`, `TARGETS_PROGRAM`, and `MENTIONS` are exported in `data/opencypher/edges.csv` and resolved in `/api/graph` and `NeptuneGraphClient.simulate_neptune_response()`, while `CREATED_BY` (`Libguide -> SubjectSpecialist`) and `RELEVANT_TO` (`Dataset -> AcademicProgram`) are not yet populated. `/api/summarize`, `/api/admin/cypher`, and Redivis/CLIO/Springshare sync remain simulated/mocked.
+6. **Local Workspace Clutter:**  
    Temporary slide test scripts/outputs (`scratch/build_*.py`, etc.) may exist locally in untracked paths; keep repo pushes clean by tracking only production assets.
 
 ---
@@ -299,7 +297,7 @@ Run from the repository root (`AutoCLIO/`):
 
 ## 9. Recommended Roadmap for the Next Student
 
-1. **Harden Runtime, Auth & UI (Week 1):** Switch `Dockerfile` `CMD` to `gunicorn` (`--workers 1 --threads 4`), add `ADMIN_API_KEY` or UNI/CAS auth on `/api/admin/*`, and add proper HTML/attribute escaping in `static/app.js`.
+1. **Protect Admin Routes (Week 1):** Add `ADMIN_API_KEY` or Columbia UNI/CAS auth in front of `/api/admin/*` routes.
 2. **Unify CLI & Web Scoring + Richer Embeddings:** Move `_score_components` / `extract_query_keywords` into a shared `src/` helper used by `app.py`, `library_agent.py`, and `graph_rag_agent.py`, and embed `f"{title}. {description}"`.
 3. **Log Contextual RLHF & Persist Votes in a DB:** Move vote counts + `(query, item_id, vote, timestamp)` logs from `mock_graph_nodes.json` into SQLite/Postgres/DynamoDB so full re-ingestion never resets feedback and contextual reranking becomes possible.
 4. **Switch Redivis, CLIO, & Springshare from Mock to Live:** Wire `_fetch_live_redivis_api()` into `RedivisAPIConnector` (using a scoped CUIT/RDS token via `.env`) and implement real Springshare LibGuides v1.2 + CLIO MARC/Blacklight API fetchers.

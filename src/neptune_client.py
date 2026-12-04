@@ -33,10 +33,20 @@ class NeptuneGraphClient:
 
     def simulate_neptune_response(self, entity_id: str, graph_data: dict) -> dict:
         """
-        Simulates AWS Neptune Cypher execution using local mock graph data for offline verification.
+        Simulates AWS Neptune Cypher execution using local mock graph data for offline verification,
+        resolving 1-hop MENTIONS neighbors for both datasets and libguides.
         """
-        for ds in graph_data.get("datasets", []):
+        datasets = graph_data.get("datasets", [])
+        libguides = graph_data.get("libguides", [])
+        ds_title_by_id = {d["id"]: d.get("title") for d in datasets}
+
+        for ds in datasets:
             if ds["id"] == entity_id:
+                related_guides = [
+                    lg.get("title")
+                    for lg in libguides
+                    if entity_id in lg.get("mentions_datasets", [])
+                ]
                 return {
                     "entity_id": entity_id,
                     "type": "Dataset",
@@ -44,15 +54,22 @@ class NeptuneGraphClient:
                     "access_level": ds.get("access_level"),
                     "platform": ds.get("platform"),
                     "manager": ds.get("manager"),
+                    "related_guides": related_guides,
                     "cypher_query": self.build_traversal_query(entity_id, "Dataset").strip()
                 }
-        for lg in graph_data.get("libguides", []):
+        for lg in libguides:
             if lg["id"] == entity_id:
+                mentioned_datasets = [
+                    ds_title_by_id[ds_id]
+                    for ds_id in lg.get("mentions_datasets", [])
+                    if ds_id in ds_title_by_id
+                ]
                 return {
                     "entity_id": entity_id,
                     "type": "Libguide",
                     "title": lg.get("title"),
                     "program": lg.get("program"),
+                    "mentioned_datasets": mentioned_datasets,
                     "cypher_query": self.build_traversal_query(entity_id, "Libguide").strip()
                 }
         return {}

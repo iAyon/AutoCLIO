@@ -14,7 +14,7 @@ from app import (
 )
 
 
-class TestColumbiaLibraryGraph(unittest.TestCase):
+class TestAutoCLIOGraph(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         """Snapshot mock_graph_nodes.json so tests never leave dirty votes or CRUD mutations."""
@@ -84,15 +84,22 @@ class TestColumbiaLibraryGraph(unittest.TestCase):
         """Test open-access and Libguide semantic queries plus empty-query validation."""
         resp_eci = self.app.post("/api/search", json={"query": "I want election data for 2024 India Lok Sabha"})
         self.assertEqual(resp_eci.status_code, 200)
-        top_eci = json.loads(resp_eci.data)["top_match"]
+        eci_payload = json.loads(resp_eci.data)
+        top_eci = eci_payload["top_match"]
         self.assertEqual(top_eci["id"], "open_india_election")
         self.assertEqual(top_eci["access_level"], "Open Access")
+        self.assertIn("Election Data Guide", eci_payload["neptune_graph_context"].get("related_guides", []))
 
         resp_med = self.app.post("/api/search", json={"query": "medical bio-stats books by Rafael Irizarry in R"})
         self.assertEqual(resp_med.status_code, 200)
-        top_med = json.loads(resp_med.data)["top_match"]
+        med_payload = json.loads(resp_med.data)
+        top_med = med_payload["top_match"]
         self.assertEqual(top_med["id"], "lg_datatools_med")
         self.assertEqual(top_med["type"], "Libguide")
+        self.assertIn(
+            "HCUP Healthcare Cost and Utilization Project",
+            med_payload["neptune_graph_context"].get("mentioned_datasets", []),
+        )
 
         resp_empty = self.app.post("/api/search", json={"query": "   "})
         self.assertEqual(resp_empty.status_code, 400)

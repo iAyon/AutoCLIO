@@ -85,7 +85,7 @@ This guide details how to deploy the **AutoCLIO** application and Knowledge Grap
 
 ## Phase 3: Push Docker Image to Amazon ECR
 
-> **Runtime Note:** `Dockerfile` installs `requirements-ml.txt` (including `sentence-transformers`) so the image can rebuild embeddings at container build time, while AWS App Runner's Python buildpack uses slim `requirements.txt` + precomputed vectors in `data/mock_graph_nodes.json` (falling back safely to `FallbackEmbeddingModel`). Before heavy production traffic on ECS/Docker, update `Dockerfile`'s `CMD` from `python app.py` to `gunicorn --bind 0.0.0.0:5000 --workers 1 --threads 4 --timeout 120 app:app` and add authentication in front of `/api/admin/*` routes.
+> **Runtime Note:** `Dockerfile` installs `requirements-ml.txt` (including `sentence-transformers`) so the image can rebuild embeddings at build time and runs `gunicorn --bind 0.0.0.0:5000 --workers 1 --threads 4 --timeout 120 app:app`. AWS App Runner's Python buildpack uses slim `requirements.txt` + precomputed vectors in `data/mock_graph_nodes.json` (falling back safely to `FallbackEmbeddingModel`). Add authentication in front of `/api/admin/*` routes before exposing them publicly.
 
 1. **Create ECR Repository**:
    ```bash
