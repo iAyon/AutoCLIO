@@ -1,24 +1,20 @@
+import time
 import subprocess
 import json
-import time
 
-SERVICE_ARN = "arn:aws:apprunner:us-east-1:682033467946:service/columbia-library-datagraph/ced9870fa80c4c08885b7673eb406d8c"
+SERVICE_ARN = "arn:aws:apprunner:us-east-1:682033467946:service/columbia-library-datagraph/3e1150fa28484ae3af7f02f3b51d35d1"
 
-while True:
-    try:
-        res = subprocess.check_output(
-            ["aws", "apprunner", "describe-service", "--service-arn", SERVICE_ARN, "--region", "us-east-1"],
-            text=True
-        )
-        data = json.loads(res)
-        status = data.get("Service", {}).get("Status")
-        url = data.get("Service", {}).get("ServiceUrl")
-        print(f"[{time.strftime('%H:%M:%S')}] AWS App Runner Status: {status}")
-        
-        if status in ["RUNNING", "CREATE_FAILED", "DELETED"]:
-            print(f"DEPLOYMENT COMPLETE! Final Status: {status} | Service URL: https://{url}")
-            break
-    except Exception as e:
-        print(f"Error checking status: {e}")
-        
-    time.sleep(15)
+def get_status():
+    cmd = ["aws", "apprunner", "describe-service", "--service-arn", SERVICE_ARN, "--region", "us-east-1"]
+    res = subprocess.run(cmd, capture_output=True, text=True)
+    if res.returncode == 0:
+        data = json.loads(res.stdout)
+        return data.get("Service", {}).get("Status"), data.get("Service", {}).get("ServiceUrl")
+    return "ERROR", None
+
+for i in range(60):
+    status, url = get_status()
+    print(f"Check {i+1}: Status={status}, URL=https://{url}")
+    if status in ["RUNNING", "CREATE_FAILED", "FAILED"]:
+        break
+    time.sleep(10)
