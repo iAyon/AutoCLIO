@@ -1,5 +1,5 @@
 id:ID,name:string,:LABEL
 platform_clio_ai_enhanced_repository,CLIO AI Enhanced Repository,Platform
-platform_redivis_(columbia_data_platform),Redivis (Columbia Data Platform),Platform
-platform_open_source_repository,Open Source Repository,Platform
 platform_clio_catalog,CLIO Catalog,Platform
+platform_open_source_repository,Open Source Repository,Platform
+platform_redivis_(columbia_data_platform),Redivis (Columbia Data Platform),Platform

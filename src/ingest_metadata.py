@@ -205,7 +205,10 @@ def mock_ingest_libguides():
             "program": "SIPA MPA-ESP",
             "url": "https://guides.library.columbia.edu/internationaldata",
             "language": "English",
-            "key_sections": ["Data of the Earth", "Columbia CIESIN Data Catalog"]
+            "key_sections": ["Data of the Earth", "Columbia CIESIN Data Catalog"],
+            "mentions_datasets": ["dataset_ciesin_earth", "open_nasa_climate", "open_amazon_biodiversity"],
+            "upvotes": 0,
+            "downvotes": 0
         },
         {
             "id": "lg_datatools_med",
@@ -214,7 +217,10 @@ def mock_ingest_libguides():
             "program": "Medical Campus",
             "url": "https://guides.library.columbia.edu/datatools/r",
             "language": "English",
-            "key_sections": ["R Tab", "Rafael A. Irizarry Bio-Stats"]
+            "key_sections": ["R Tab", "Rafael A. Irizarry Bio-Stats"],
+            "mentions_datasets": ["cdp_hcup"],
+            "upvotes": 0,
+            "downvotes": 0
         },
         {
             "id": "lg_numeric_data",
@@ -222,7 +228,10 @@ def mock_ingest_libguides():
             "description": "Curated index of Columbia licensed numeric datasets searchable in CLIO via '965DataGate' and migrating to Redivis CDP.",
             "program": "Research Data Services (RDS)",
             "url": "https://guides.library.columbia.edu/numeric/home",
-            "language": "English"
+            "language": "English",
+            "mentions_datasets": ["clio_965_numeric"],
+            "upvotes": 0,
+            "downvotes": 0
         },
         {
             "id": "lg_opinion_poll",
@@ -230,7 +239,10 @@ def mock_ingest_libguides():
             "description": "Curated guide for public opinion polling data collections, survey archives, and electoral sentiment datasets.",
             "program": "Political Science & RDS",
             "url": "https://guides.library.columbia.edu/opinionpolldata",
-            "language": "English"
+            "language": "English",
+            "mentions_datasets": ["clio_965_polls"],
+            "upvotes": 0,
+            "downvotes": 0
         },
         {
             "id": "lg_election_data",
@@ -238,7 +250,10 @@ def mock_ingest_libguides():
             "description": "Guides national and international election data discovery, including India Lok Sabha electoral returns, voter turnout, L2 voter microdata, and IPUMS restricted access decennial census datasets.",
             "program": "Political Science & CPRC",
             "url": "https://guides.library.columbia.edu/ElectionData/",
-            "language": "English"
+            "language": "English",
+            "mentions_datasets": ["open_india_election", "clio_965_elections", "cdp_l2_voter", "cdp_ipums_census"],
+            "upvotes": 0,
+            "downvotes": 0
         },
         {
             "id": "lg_subject_data_research",
@@ -246,7 +261,10 @@ def mock_ingest_libguides():
             "description": "Master subject guide for data management, repository storage, and research data instructions.",
             "program": "Research Data Services (RDS)",
             "url": "https://library.columbia.edu/services/subject-guides.html#data",
-            "language": "English"
+            "language": "English",
+            "mentions_datasets": ["clio_965_numeric", "cdp_geospatial_eric", "cdp_text_moacir"],
+            "upvotes": 0,
+            "downvotes": 0
         },
         {
             "id": "lg_subject_business",
@@ -254,7 +272,10 @@ def mock_ingest_libguides():
             "description": "Discipline-oriented business, finance, corporate, and market data guide created by Business Librarians.",
             "program": "Business School",
             "url": "https://library.columbia.edu/services/subject-guides.html#business",
-            "language": "English"
+            "language": "English",
+            "mentions_datasets": ["clio_965_numeric"],
+            "upvotes": 0,
+            "downvotes": 0
         },
         {
             "id": "lg_subject_math_stats",
@@ -262,7 +283,10 @@ def mock_ingest_libguides():
             "description": "Discipline-oriented mathematics, statistical computing, and quantitative data guide.",
             "program": "Math & Statistics Department",
             "url": "https://library.columbia.edu/services/subject-guides.html#math-statistics",
-            "language": "English"
+            "language": "English",
+            "mentions_datasets": ["clio_965_numeric"],
+            "upvotes": 0,
+            "downvotes": 0
         }
     ]
     for lg in libguides:

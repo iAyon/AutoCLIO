@@ -608,6 +608,7 @@ body {
 .legend-color.libguide { background: #06b6d4; }
 .legend-color.platform { background: #f59e0b; }
 .legend-color.specialist { background: #ec4899; }
+.legend-color.program { background: #10b981; }
 
 /* Admin View Elements */
 .admin-header-bar {

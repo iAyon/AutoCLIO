@@ -13,19 +13,19 @@ This project adapts the agentic Knowledge Graph (KG) patterns from **AutoClimDS*
 ### Prerequisites
 * **Python 3.11** (tested locally on Python 3.11.9 and `python:3.11-slim` in Docker/CI)
 * **Install dependencies:**
-  > **Important:** `requirements.txt` only contains lightweight runtime packages (`flask`, `flask-cors`, `gunicorn`, `numpy`) to keep AWS App Runner container builds fast. For local development and running ingestion scripts (`ingest_metadata.py`, `library_agent.py`, `graph_rag_agent.py`) with `BAAI/bge-small-en-v1.5`, also install `sentence-transformers` and `redivis`:
+  * `requirements.txt` contains lightweight runtime packages (`flask`, `flask-cors`, `gunicorn`, `numpy`) so AWS App Runner boots quickly using precomputed embeddings and `FallbackEmbeddingModel`.
+  * `requirements-ml.txt` includes `-r requirements.txt` plus `sentence-transformers` and `redivis` for full local development, BGE embedding ingestion (`ingest_metadata.py`), Docker builds, and GitHub Actions CI:
   ```bash
-  pip install -r requirements.txt
-  pip install sentence-transformers redivis
+  pip install -r requirements-ml.txt
   ```
-* **Environment config (optional):** copy `.env.example` to `.env` and populate secrets/endpoints. Never commit `.env` or API tokens.
+* **Environment config (optional):** copy `.env.example` to `.env` and populate secrets/endpoints (`.env` is gitignored). Never commit `.env` or API tokens.
 
 ### Start the App & Run Tests
 ```bash
 # 1. Start the Flask web server + REST API + D3 UI (port 5000)
 python app.py
 
-# 2. Run the automated verification suite (11 non-destructive tests)
+# 2. Run the automated verification suite (12 non-destructive tests)
 python -m unittest -v tests/test_graph_rag.py
 ```
 Open **[http://localhost:5000](http://localhost:5000)** (or `http://127.0.0.1:5000`).  
@@ -44,11 +44,11 @@ Open **[http://localhost:5000](http://localhost:5000)** (or `http://127.0.0.1:50
 | `src/library_agent.py` | Minimal CLI semantic-search prototype + restricted access alert printer (cosine similarity only). |
 | `src/graph_rag_agent.py` | CLI 4-step GraphRAG prototype (BGE cosine search $\rightarrow$ simulated Neptune Cypher traversal $\rightarrow$ LLM JSON context payload $\rightarrow$ policy routing). |
 | `data/mock_graph_nodes.json` | Compiled runtime store (14 datasets + 8 Libguides + 384-d embeddings + runtime RLHF vote counts). |
-| `data/opencypher/` | Bulk-loader CSVs (`datasets.csv`, `libguides.csv`, `platforms.csv`, `specialists.csv`, `edges.csv`) and `seed_graph.cypher`. |
+| `data/opencypher/` | Bulk-loader CSVs (`datasets.csv`, `libguides.csv`, `platforms.csv`, `specialists.csv`, `programs.csv`, `edges.csv`) and `seed_graph.cypher`. |
 | `docs/ontology.md` | Target property-graph ontology (5 node labels, 6 edge types). |
 | `docs/aws_deployment_guide.md` | Architecture diagram & AWS App Runner / Neptune / ECR / ECS deployment walkthrough. |
-| `tests/test_graph_rag.py` | Non-destructive `unittest` suite (11 tests covering UI assets, stats, search routing, RLHF bounded cap, CRUD, OpenCypher exports, fallback embedder). |
-| `Dockerfile`, `docker-compose.yml`, `scripts/deploy_aws.ps1`, `.github/workflows/ci.yml` | Containerization, AWS ECR push automation, and GitHub Actions CI pipeline. |
+| `tests/test_graph_rag.py` | Non-destructive `unittest` suite (12 tests covering UI assets, stats, search routing, RLHF bounded cap & Libguide voting, CRUD + routing fields, vote-preserving ingest, OpenCypher exports, fallback embedder). |
+| `Dockerfile`, `docker-compose.yml`, `requirements-ml.txt`, `scripts/deploy_aws.ps1`, `.github/workflows/ci.yml` | Containerization, ML ingestion dependencies, AWS ECR push automation, and GitHub Actions CI pipeline. |
 | `AutoClimDS_Columbia_Library.pptx`, `Columbia_Knowledge_Graph_and_RLHF.pptx` | Briefing slide decks comparing AutoClimDS's original KG to Columbia's BGE + hybrid + bounded-RLHF architecture. |
 
 ### Environment Variables Reference (`.env.example` / `docker-compose.yml`)
@@ -131,7 +131,7 @@ adjusted_score = min(0.999, round(sem_score + kw_boost + fb_boost, 4))
 
 | Capability | Works Today | Planned / Not Yet Built |
 | :--- | :--- | :--- |
-| **UI Voting & Persistence** | `👍 Helpful (N)` / `👎` buttons on Top Match cards persist `upvotes`/`downvotes` on **Datasets** in `mock_graph_nodes.json`. | Voting on secondary match cards; voting support for **Libguides** (`/api/feedback` ignores `libguides` and returns `404`). |
+| **UI Voting & Persistence** | `👍 Helpful (N)` / `👎` buttons on Top Match cards persist `upvotes`/`downvotes` for **both Datasets and Libguides** in `mock_graph_nodes.json`, and `/api/admin/ingest` preserves existing votes. | Voting on secondary match cards. |
 | **Scoring Formula** | Bounded global per-dataset adjustment (`±0.04` cap, `0.003` per net vote) active live in `POST /api/search`. | **Query-contextual feedback** (`(query_embedding, item_id, vote)` logging) and **offline reranker/cross-encoder training**. |
 | **CLI Agents** | Not integrated (`library_agent.py` & `graph_rag_agent.py` use raw cosine score only). | Share `compute_hybrid_score()` across web app and CLI agents. |
 | **Storage & Auth** | Saved to local JSON (`data/mock_graph_nodes.json`), wiped on container redeploy or re-ingestion. | Persistent database storage (Postgres/DynamoDB/Neptune) + Columbia UNI auth / rate-limiting to prevent repeated-click vote stuffing. |
@@ -201,18 +201,18 @@ Run from the repository root (`Columbia_Library/`):
 4. Re-run `python src/ingest_metadata.py` and `python src/export_opencypher.py`.
 
 #### Path B: Quick Admin UI / API Addition (Temporary Demo Only)
-* Toggle **Admin Portal** $\rightarrow$ **+ Add New Dataset** (`POST /api/admin/datasets`). Immediately computes a BGE embedding on `description` and updates `mock_graph_nodes.json`.
-* **Caveat:** The modal lacks `url`, `index_key`, `language`, and `project_permissions` inputs, does not regenerate `data/opencypher/*.csv`, and will be wiped on the next `ingest_metadata.py` run.
+* Toggle **Admin Portal** $\rightarrow$ **+ Add New Dataset** (`POST /api/admin/datasets`). Supports `url`, `index_key`, and comma-separated `project_permissions`, immediately computes a BGE embedding on `description`, and saves to `mock_graph_nodes.json`.
+* **Caveat:** Adding via UI does not automatically regenerate `data/opencypher/*.csv`, and will be wiped on a full `python src/ingest_metadata.py` run.
 
 ---
 
 ### How to Validate After an Update
 
-1. **Automated Suite (11 tests, non-destructive):**
+1. **Automated Suite (12 tests, non-destructive):**
    ```bash
    python -m unittest -v tests/test_graph_rag.py
    ```
-   Verifies static frontend routes, `/api/stats`, `/api/compute`, restricted dataset search (`IPUMS`, `L2`, `HCUP`), open & Libguide search + `400` empty validation, RLHF $\pm 0.04$ bounded clamping math, `/api/feedback`, `/api/graph`, `/api/summarize`, `/api/admin/cypher`, full Dataset/Libguide Admin CRUD, OpenCypher CSV row counts, and `FallbackEmbeddingModel`.
+   Verifies static frontend routes, `/api/stats`, `/api/compute`, restricted dataset search (`IPUMS`, `L2`, `HCUP`), open & Libguide search + `400` empty validation, RLHF $\pm 0.04$ bounded clamping math, `/api/feedback` (Datasets, Libguides, and unknown 404), `/api/graph` (Datasets, Libguides, Platforms, Specialists, AcademicPrograms + `MENTIONS`/`TARGETS_PROGRAM` edges), `/api/summarize`, `/api/admin/cypher`, full Dataset/Libguide Admin CRUD with routing fields, vote-preserving `/api/admin/ingest`, OpenCypher CSV row counts, and `FallbackEmbeddingModel`.
 2. **CLI Agents & Connector Verification:**
    ```bash
    python src/library_agent.py
@@ -235,14 +235,14 @@ Run from the repository root (`Columbia_Library/`):
 | `GET /api/stats` | Catalog counts, platforms, embedding model, compute mode. | Returns `total_datasets`, `total_libguides`, `restricted_datasets`, `status: "online"`. |
 | `GET / POST /api/compute` | Get or switch UI LLM compute engine label. | Accepts `"Cloud LLM (OpenAI GPT-4 / AWS Bedrock)"` or `"Local Compute LLM (Ollama / Llama 3)"`. |
 | `POST /api/search` | Hybrid BGE semantic + keyword + RLHF search. | Body: `{"query": "...", "language": "English"}`. Returns `top_match`, top 6 `all_results`, and `neptune_graph_context`. `400` if empty. |
-| `POST /api/feedback` | Increment dataset `upvotes` or `downvotes` in JSON. | Body: `{"id": "...", "vote": "upvote"\|"downvote"}`. `404` on unknown IDs or Libguide IDs. |
+| `POST /api/feedback` | Increment `upvotes` or `downvotes` on Datasets or Libguides in JSON. | Body: `{"id": "...", "vote": "upvote"\|"downvote"}`. `404` on unknown IDs. |
 | `POST /api/summarize` | AI synthesis modal text. | Returns template synthesis + static Python/R recommendations *(demo placeholder)*. |
-| `GET /api/graph` | Nodes & edges JSON for the D3 force graph. | Emits Dataset, Libguide, Platform, SubjectSpecialist nodes and `HOSTED_ON` / `MANAGED_BY` edges. |
-| `GET / POST /api/admin/datasets` | List datasets (embeddings stripped) or add/upsert dataset. | Encodes `description` with active embedding model and writes to JSON. |
+| `GET /api/graph` | Nodes & edges JSON for the D3 force graph. | Emits Dataset, Libguide, Platform, SubjectSpecialist, AcademicProgram nodes and `HOSTED_ON`, `MANAGED_BY`, `TARGETS_PROGRAM`, `MENTIONS` edges. |
+| `GET / POST /api/admin/datasets` | List datasets (embeddings stripped) or add/upsert dataset. | Supports `url`, `index_key`, `language`, `project_permissions`; preserves votes on upsert and encodes `description`. |
 | `DELETE /api/admin/datasets/<id>` | Delete a dataset by ID from JSON. | Returns confirmation message. |
-| `GET / POST /api/admin/libguides` | List or add/upsert a Libguide node. | Encodes `description` and saves to JSON. |
+| `GET / POST /api/admin/libguides` | List or add/upsert a Libguide node. | Supports `url` and `language`; encodes `description` and saves to JSON. |
 | `DELETE /api/admin/libguides/<id>` | Delete a Libguide by ID from JSON. | Returns confirmation message. |
-| `POST /api/admin/ingest` | Runs `RedivisAPIConnector().fetch_columbia_datasets()` and re-embeds. | Overwrites matching Redivis IDs cleanly (drops votes/language on overwritten items); claims CLIO/Springshare sync in status message. |
+| `POST /api/admin/ingest` | Runs `RedivisAPIConnector().fetch_columbia_datasets()` and re-embeds. | Preserves existing RLHF `upvotes`/`downvotes` & `language`; claims CLIO/Springshare sync in status message. |
 | `POST /api/admin/cypher` | Admin Cypher Workbench endpoint. | Validates non-empty `query` (`400` if empty); returns simulated hardcoded Amazon/Reef sample nodes *(demo only)*. |
 
 ---
@@ -251,41 +251,35 @@ Run from the repository root (`Columbia_Library/`):
 
 | Component | Status | What Actually Happens Today |
 | :--- | :--- | :--- |
-| **Hybrid Search Engine (`app.py`)** | **Done** | Real `BAAI/bge-small-en-v1.5` cosine similarity + keyword boosts + lazy import + `FallbackEmbeddingModel` resilience. |
+| **Hybrid Search Engine (`app.py`)** | **Done** | Real `BAAI/bge-small-en-v1.5` cosine similarity + keyword boosts + unclipped tie-breaking + lazy import + `FallbackEmbeddingModel` resilience. |
 | **Restricted Access Policy & UI Routing** | **Done** | Flags Restricted datasets (`HCUP`, `L2`, `IPUMS`), names custodians, displays DUA steps and Redivis links. |
-| **Web UI & D3 Graph Visualizer (`static/`)** | **Done** | Responsive UI, Student/Admin switch, D3 force graph, live feedback counters, working navigation buttons. |
-| **Automated Test Suite (`tests/test_graph_rag.py`)** | **Done** | 11 non-destructive unit tests covering endpoints, access routing, RLHF clamping, CRUD, OpenCypher exports, fallback model. |
-| **RLHF Ranking & Feedback API (`/api/feedback`)** | **Partial / Demo Only** | Real bounded `±0.04` tie-breaker in live search; **however** stored only in local JSON, Libguides `404`, no per-query learning, and no auth/rate-limiting. |
+| **Web UI & D3 Graph Visualizer (`static/`)** | **Done** | Responsive UI, Student/Admin switch, connected 5-type D3 force graph (including `MENTIONS` & `TARGETS_PROGRAM`), Admin routing inputs, working links. |
+| **Automated Test Suite & CI (`tests/`, `ci.yml`)** | **Done** | 12 non-destructive unit tests covering endpoints, access routing, RLHF clamping & Libguide voting, CRUD, OpenCypher exports, fallback model; CI uses `requirements-ml.txt`. |
+| **RLHF Ranking & Feedback API (`/api/feedback`)** | **Partial / Demo Only** | Real bounded `±0.04` tie-breaker on Datasets & Libguides (preserved across `/api/admin/ingest`); **however** stored only in local JSON, no per-query learning, and no auth/rate-limiting. |
 | **Redivis Connector (`src/redivis_connector.py`)** | **Demo Only** | Checks `redivis.current_user()` if `REDIVIS_API_TOKEN` exists, then returns `_mock_redivis_api_payload()`. Real `_fetch_live_redivis_api()` HTTP method exists but is unused. |
 | **CLIO / MARC & Springshare Libguides Ingestion** | **Demo Only** | Curated Python dicts in `src/ingest_metadata.py`; no live CLIO or Springshare API calls exist. `POST /api/admin/ingest` only invokes the Redivis mock payload. |
 | **AWS Neptune / OpenCypher Graph DB (`src/neptune_client.py`)** | **Demo Only** | Offline Cypher query builder + local JSON simulation. `/api/admin/cypher` returns 2 hardcoded dummy rows regardless of query text. |
 | **LLM AI Synthesis Modal (`/api/summarize`)** | **Demo Only** | Compute Engine selector switches a state string, but endpoint returns a canned template string without calling GPT-4, Bedrock, or Ollama. |
 | **Multilingual Translation Search** | **Demo Only** | Language selector is echoed in JSON with zero server-side translation. Cross-lingual matches rely solely on monolingual English BGE token overlap. |
-| **Admin Portal Auth & CRUD Persistence** | **Demo Only** | Client-side role toggle with no auth; Add modal omits `url`/`index_key`/`project_permissions`; `/api/admin/*` unprotected; JSON state resets on full ingest. |
-| **Production Auth (Columbia UNI / CAS) & DB Storage** | **Not Started** | No UNI SSO/CAS authentication; no Postgres/DynamoDB persistence. |
+| **Admin Portal Auth & Persistent DB Storage** | **Demo Only / Not Started** | Client-side role toggle with no login; `/api/admin/*` unprotected; runtime CRUD & votes live in `mock_graph_nodes.json` rather than Postgres/DynamoDB. |
+| **Production Auth (Columbia UNI / CAS)** | **Not Started** | No UNI SSO/CAS authentication. |
 
 ---
 
-## 7. Known Issues & Half-Finished Work
+## 7. Known Issues & Remaining Gaps
 
 1. **Credentials & Token Hygiene (`src/redivis_connector.py`):**  
-   `REDIVIS_API_TOKEN` is read strictly from environment variables (never hardcode tokens or personal `@columbia.edu` fallbacks in source). Keep `.env` untracked.
-2. **Docker / GitHub Actions CI vs. Slim `requirements.txt`:**  
-   `app.py` was updated so `SentenceTransformer` is imported lazily inside `get_embedding_model()`'s `try/except`, allowing lightweight App Runner images (`requirements.txt` without `torch`/`sentence-transformers`) to start using `FallbackEmbeddingModel` + precomputed vectors. **However**, `Dockerfile` and `.github/workflows/ci.yml` both run `pip install -r requirements.txt` followed immediately by `python src/ingest_metadata.py`, and `ingest_metadata.py` still requires `sentence-transformers` at module top level—so clean Docker/CI builds will fail unless `pip install sentence-transformers` is added to the build/CI steps.
-3. **RLHF Bug on Libguides (`/api/feedback`):**  
-   `static/app.js` draws `👍 Helpful` / `👎` buttons on all Top Match cards, including Libguides. Clicking upvote when top match is a Libguide (e.g., `lg_datatools_med`) returns HTTP `404` because `app.py` line 222 searches only `graph_data["datasets"]`.
-4. **Score Saturation & List-Order Tie-Breaking (`0.999` Clamp):**  
-   In `compute_hybrid_score()`, `min(0.999, sem_score + kw_boost + fb_boost)` clips any high-scoring match above `0.999`. On queries where both a Dataset and a Libguide saturate to `0.999` (e.g., `"SIPA MPA-ESP Data of the Earth CIESIN"` ties `dataset_ciesin_earth` and `lg_international_sipa`), Python's stable sort picks the Dataset first purely because datasets are iterated before libguides.
-5. **Partial OpenCypher Edge Export (`src/export_opencypher.py`):**  
-   `docs/ontology.md` defines `MENTIONS`, `CREATED_BY`, `TARGETS_PROGRAM`, and `RELEVANT_TO`, yet `export_opencypher.py` and `/api/graph` only emit `HOSTED_ON` and `MANAGED_BY`. All 8 Libguides float unconnected in the D3 graph and OpenCypher CSVs.
-6. **Unescaped Apostrophes in `seed_graph.cypher` (`src/export_opencypher.py` lines 94–113):**  
-   Titles/programs are interpolated directly inside single quotes (`'{ds['title']}'`). Any title containing an apostrophe will break Cypher syntax when executing `seed_graph.cypher`.
-7. **Embeddings Only Encode `description`:**  
-   Both `src/ingest_metadata.py` and `app.py` pass only `description` to BGE, omitting `title`, `platform`, and `program`. Embedding `f"{title}. {description}"` would strengthen zero-keyword semantic matches.
-8. **CLI Agents vs. Web Scoring Divergence:**  
+   `REDIVIS_API_TOKEN` is read strictly from environment variables (never hardcode tokens or personal `@columbia.edu` fallbacks in source). `.env` is ignored in `.gitignore`.
+2. **CLI Agents vs. Web Scoring Divergence:**  
    `src/library_agent.py` and `src/graph_rag_agent.py` rank purely by raw cosine similarity (`sem_score`), ignoring keyword boosts and the RLHF `±0.04` cap used in `app.py`.
-9. **Local Workspace Clutter:**  
-   Temporary slide test scripts/outputs (`scratch/build_*.py`, `test_out.pptx`, etc.) may exist locally in untracked paths; keep repo pushes clean by tracking only production assets.
+3. **Embeddings Only Encode `description`:**  
+   Both `src/ingest_metadata.py` and `app.py` pass only `description` to BGE, omitting `title`, `platform`, and `program`. Embedding `f"{title}. {description}"` would strengthen zero-keyword semantic matches.
+4. **Remaining Ontology Edges (`docs/ontology.md`):**  
+   `HOSTED_ON`, `MANAGED_BY`, `TARGETS_PROGRAM`, and `MENTIONS` are now exported in `data/opencypher/edges.csv` and rendered in `/api/graph`, while `CREATED_BY` (`Libguide -> SubjectSpecialist`) and `RELEVANT_TO` (`Dataset -> AcademicProgram`) are not yet populated in source data.
+5. **No Database Persistence or Admin Authentication:**  
+   Runtime votes and Admin edits persist only to local `data/mock_graph_nodes.json`, and `/api/admin/*` endpoints lack UNI/CAS authentication.
+6. **Local Workspace Clutter:**  
+   Temporary slide test scripts/outputs (`scratch/build_*.py`, etc.) may exist locally in untracked paths; keep repo pushes clean by tracking only production assets.
 
 ---
 
@@ -293,17 +287,17 @@ Run from the repository root (`Columbia_Library/`):
 
 | Symptom | Cause | Fix |
 | :--- | :--- | :--- |
-| `ModuleNotFoundError: No module named 'sentence_transformers'` when running `ingest_metadata.py` or `library_agent.py` | Only `requirements.txt` was installed (lightweight runtime dependencies). | Run `pip install sentence-transformers redivis`. |
+| `ModuleNotFoundError: No module named 'sentence_transformers'` when running `ingest_metadata.py` or `library_agent.py` | Only `requirements.txt` (lightweight web runtime) was installed. | Run `pip install -r requirements-ml.txt`. |
 | `POST /api/search` takes ~2–3s per request on Windows when using `localhost` | Python `requests` / PowerShell tries IPv6 `::1` before IPv4 `127.0.0.1` against Flask's IPv4 socket. | Use `http://127.0.0.1:5000` for scripts and load tests. |
-| Previously collected RLHF `upvotes`/`downvotes` vanished | `python src/ingest_metadata.py` or `POST /api/admin/ingest` overwrote `data/mock_graph_nodes.json`. | Back up vote fields before re-ingesting, or implement Postgres/DynamoDB vote persistence. |
+| Previously collected RLHF `upvotes`/`downvotes` vanished | `python src/ingest_metadata.py` overwrote `data/mock_graph_nodes.json` (note: `/api/admin/ingest` preserves votes). | Back up vote fields before running `ingest_metadata.py`, or migrate votes to Postgres/DynamoDB. |
 | Unauthenticated HF Hub warning on startup | `HF_TOKEN` not set in `.env`. | Safe to ignore locally once weights are cached; set `HF_TOKEN` to avoid rate limits. |
 
 ---
 
 ## 9. Recommended Roadmap for the Next Student
 
-1. **Fix CI & Docker Build Parity (Week 1):** Install `sentence-transformers` cleanly inside `.github/workflows/ci.yml` and `Dockerfile` (or move model loading out of `ingest_metadata.py`'s top level), and add an automatic check in CI.
-2. **Switch Redivis & Springshare from Mock to Live:** Wire `_fetch_live_redivis_api()` into `RedivisAPIConnector` (using a new scoped CUIT/RDS token via `.env`) and implement real Springshare LibGuides v1.2 + CLIO MARC/Blacklight API fetchers.
-3. **Connect Libguides in the Graph & Feedback Loop:** Add `MENTIONS` and `TARGETS_PROGRAM` edges in `src/ingest_metadata.py` and `src/export_opencypher.py`; extend `/api/feedback` to support Libguide IDs; persist votes in a database instead of `mock_graph_nodes.json`.
-4. **Prevent `0.999` Score Clipping & Log Contextual RLHF:** Normalize or rescale `sem_score + kw_boost + fb_boost` instead of hard-clipping at `0.999` so tie-breaking isn't order-dependent, log `(query, item_id, vote)` tuples, and integrate `/api/summarize` with real OpenAI/Bedrock or Ollama inference.
-5. **Connect Real AWS Neptune + UNI Auth:** Replace `simulate_neptune_response()` and `/api/admin/cypher` mocks with SigV4 `boto3`/`requests` calls to `NEPTUNE_ENDPOINT`, and gate `/api/admin/*` behind Columbia UNI / CAS authentication.
+1. **Unify CLI & Web Scoring + Richer Embeddings (Week 1):** Move `_score_components` / `extract_query_keywords` into a shared `src/` helper and embed `f"{title}. {description}"`.
+2. **Switch Redivis & Springshare from Mock to Live:** Wire `_fetch_live_redivis_api()` into `RedivisAPIConnector` (using a scoped CUIT/RDS token via `.env`) and implement real Springshare LibGuides v1.2 + CLIO MARC/Blacklight API fetchers.
+3. **Log Contextual RLHF & Persist Votes in a DB:** Move vote counts + `(query, item_id, vote, timestamp)` logs from `mock_graph_nodes.json` into SQLite/Postgres/DynamoDB so full re-ingestion never resets feedback and contextual reranking becomes possible.
+4. **Wire Real LLM Synthesis & Multilingual Translation:** Connect `/api/summarize` to Columbia-approved OpenAI/Bedrock or local Ollama inference, and enable multilingual embeddings (`BAAI/bge-m3`) or query translation.
+5. **Connect Real AWS Neptune + UNI Auth:** Add `CREATED_BY` and `RELEVANT_TO` edges, replace `simulate_neptune_response()` and `/api/admin/cypher` mocks with SigV4 `boto3`/`requests` calls to `NEPTUNE_ENDPOINT`, and gate `/api/admin/*` behind Columbia UNI / CAS authentication.

@@ -365,6 +365,7 @@ function renderD3Graph(nodes, edges) {
       if (d.type === 'Dataset') return '#6366f1';
       if (d.type === 'Libguide') return '#06b6d4';
       if (d.type === 'Platform') return '#f59e0b';
+      if (d.type === 'AcademicProgram') return '#10b981';
       return '#ec4899';
     })
     .attr("stroke", "#fff")
@@ -561,7 +562,10 @@ async function handleModalSubmit(e) {
       description: document.getElementById('modal-input-description').value,
       platform: document.getElementById('modal-input-platform').value,
       access_level: document.getElementById('modal-input-access').value,
-      manager: document.getElementById('modal-input-manager').value
+      manager: document.getElementById('modal-input-manager').value,
+      url: document.getElementById('modal-input-url').value,
+      index_key: document.getElementById('modal-input-index-key').value,
+      project_permissions: document.getElementById('modal-input-permissions').value
     };
     await fetch('/api/admin/datasets', {
       method: 'POST',
@@ -572,7 +576,8 @@ async function handleModalSubmit(e) {
     const payload = {
       title: document.getElementById('modal-input-title').value,
       description: document.getElementById('modal-input-description').value,
-      program: document.getElementById('modal-input-program').value
+      program: document.getElementById('modal-input-program').value,
+      url: document.getElementById('modal-input-url').value
     };
     await fetch('/api/admin/libguides', {
       method: 'POST',

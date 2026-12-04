@@ -166,6 +166,7 @@
                 <span class="legend-item"><span class="legend-color libguide"></span> Libguide</span>
                 <span class="legend-item"><span class="legend-color platform"></span> Platform</span>
                 <span class="legend-item"><span class="legend-color specialist"></span> Specialist</span>
+                <span class="legend-item"><span class="legend-color program"></span> Program</span>
               </div>
             </div>
           </div>
@@ -347,6 +348,17 @@ RETURN d.title, d.access_level, p.name AS platform, s.name AS manager;</textarea
               <label for="modal-input-manager">Subject Specialist / Data Manager</label>
               <input type="text" id="modal-input-manager" placeholder="e.g. Jeremiah, Eric, Moacir, Ashley...">
             </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label for="modal-input-index-key">CLIO Index Key (optional)</label>
+                <input type="text" id="modal-input-index-key" placeholder="e.g. 965DataGate">
+              </div>
+              <div class="form-group">
+                <label for="modal-input-permissions">Project Permissions (comma-separated, optional)</label>
+                <input type="text" id="modal-input-permissions" placeholder="e.g. DUA Required, CPRC Approval">
+              </div>
+            </div>
           </div>
 
           <div id="libguide-fields" style="display: none;">
@@ -354,6 +366,11 @@ RETURN d.title, d.access_level, p.name AS platform, s.name AS manager;</textarea
               <label for="modal-input-program">Target Program / School</label>
               <input type="text" id="modal-input-program" placeholder="e.g. SIPA MPA-ESP, Medical Campus...">
             </div>
+          </div>
+
+          <div class="form-group">
+            <label for="modal-input-url">Direct Portal / Resource URL (optional)</label>
+            <input type="url" id="modal-input-url" placeholder="https://columbia.redivis.com/... or https://guides.library.columbia.edu/...">
           </div>
 
           <div class="modal-footer">

@@ -123,34 +123,42 @@ class TestColumbiaLibraryGraph(unittest.TestCase):
         self.assertAlmostEqual(score_0 - score_dn, 0.04, places=4)
 
     def test_feedback_endpoint(self):
-        """Test POST /api/feedback records dataset votes and returns 404 for unknown/libguide IDs."""
+        """Test POST /api/feedback records votes for both Datasets and Libguides, returning 404 on unknown IDs."""
         data = load_graph_data()
         datasets = data.get("datasets", [])
+        libguides = data.get("libguides", [])
         self.assertTrue(datasets)
-        first_id = datasets[0]["id"]
-        before_up = datasets[0].get("upvotes", 0)
+        self.assertTrue(libguides)
 
-        resp = self.app.post("/api/feedback", json={"id": first_id, "vote": "upvote"})
-        self.assertEqual(resp.status_code, 200)
-        resp_data = json.loads(resp.data)
-        self.assertEqual(resp_data.get("status"), "success")
-        self.assertEqual(resp_data.get("upvotes"), before_up + 1)
+        first_ds = datasets[0]["id"]
+        before_ds_up = datasets[0].get("upvotes", 0)
+        resp_ds = self.app.post("/api/feedback", json={"id": first_ds, "vote": "upvote"})
+        self.assertEqual(resp_ds.status_code, 200)
+        self.assertEqual(json.loads(resp_ds.data).get("upvotes"), before_ds_up + 1)
 
-        resp_down = self.app.post("/api/feedback", json={"id": first_id, "vote": "downvote"})
+        first_lg = libguides[0]["id"]
+        before_lg_up = libguides[0].get("upvotes", 0)
+        resp_lg = self.app.post("/api/feedback", json={"id": first_lg, "vote": "upvote"})
+        self.assertEqual(resp_lg.status_code, 200)
+        self.assertEqual(json.loads(resp_lg.data).get("upvotes"), before_lg_up + 1)
+
+        resp_down = self.app.post("/api/feedback", json={"id": first_ds, "vote": "downvote"})
         self.assertEqual(resp_down.status_code, 200)
 
         resp_missing = self.app.post("/api/feedback", json={"id": "nonexistent_id", "vote": "upvote"})
         self.assertEqual(resp_missing.status_code, 404)
 
     def test_graph_summarize_and_cypher_endpoints(self):
-        """Test GET /api/graph, POST /api/summarize, and POST /api/admin/cypher."""
+        """Test GET /api/graph includes Libguide/Program edges, plus /api/summarize and /api/admin/cypher."""
         resp_g = self.app.get("/api/graph")
         self.assertEqual(resp_g.status_code, 200)
         graph = json.loads(resp_g.data)
         self.assertIn("nodes", graph)
         self.assertIn("edges", graph)
-        self.assertGreater(len(graph["nodes"]), 0)
-        self.assertGreater(len(graph["edges"]), 0)
+        node_types = {n["type"] for n in graph["nodes"]}
+        rel_types = {e["relationship"] for e in graph["edges"]}
+        self.assertTrue({"Dataset", "Libguide", "Platform", "SubjectSpecialist", "AcademicProgram"}.issubset(node_types))
+        self.assertTrue({"HOSTED_ON", "MANAGED_BY", "TARGETS_PROGRAM", "MENTIONS"}.issubset(rel_types))
 
         resp_sum = self.app.post("/api/summarize", json={"title": "HCUP", "description": "Hospital", "query": "hcup"})
         self.assertEqual(resp_sum.status_code, 200)
@@ -164,7 +172,7 @@ class TestColumbiaLibraryGraph(unittest.TestCase):
         self.assertEqual(resp_cyp_bad.status_code, 400)
 
     def test_admin_crud_datasets_and_libguides(self):
-        """Test creating, listing, and deleting datasets and libguides via Admin API."""
+        """Test creating (including routing fields), listing, and deleting datasets and libguides."""
         bad_ds = self.app.post("/api/admin/datasets", json={"title": "Missing Desc"})
         self.assertEqual(bad_ds.status_code, 400)
 
@@ -175,8 +183,16 @@ class TestColumbiaLibraryGraph(unittest.TestCase):
             "platform": "CLIO Catalog",
             "access_level": "Open Access",
             "manager": "QA",
+            "url": "https://clio.columbia.edu/test",
+            "index_key": "965DataGate",
+            "project_permissions": "Public Access, UNI Login",
         })
         self.assertEqual(add_ds.status_code, 200)
+        saved_ds = json.loads(add_ds.data)["dataset"]
+        self.assertEqual(saved_ds["url"], "https://clio.columbia.edu/test")
+        self.assertEqual(saved_ds["index_key"], "965DataGate")
+        self.assertEqual(saved_ds["project_permissions"], ["Public Access", "UNI Login"])
+
         all_ds = json.loads(self.app.get("/api/admin/datasets").data)
         self.assertTrue(any(d["id"] == "unit_test_ds" for d in all_ds))
 
@@ -188,19 +204,30 @@ class TestColumbiaLibraryGraph(unittest.TestCase):
             "title": "Unit Test Libguide",
             "description": "Temporary validation guide",
             "program": "QA",
+            "url": "https://guides.library.columbia.edu/test",
         })
         self.assertEqual(add_lg.status_code, 200)
+        self.assertEqual(json.loads(add_lg.data)["libguide"]["url"], "https://guides.library.columbia.edu/test")
         all_lg = json.loads(self.app.get("/api/admin/libguides").data)
         self.assertTrue(any(l["id"] == "unit_test_lg" for l in all_lg))
 
         del_lg = self.app.delete("/api/admin/libguides/unit_test_lg")
         self.assertEqual(del_lg.status_code, 200)
 
+    def test_admin_ingest_preserves_rlhf_votes(self):
+        """Test POST /api/admin/ingest preserves existing dataset RLHF vote counts."""
+        self.app.post("/api/feedback", json={"id": "cdp_hcup", "vote": "upvote"})
+        before = next(d for d in load_graph_data()["datasets"] if d["id"] == "cdp_hcup")["upvotes"]
+        resp = self.app.post("/api/admin/ingest")
+        self.assertEqual(resp.status_code, 200)
+        after = next(d for d in load_graph_data()["datasets"] if d["id"] == "cdp_hcup")["upvotes"]
+        self.assertEqual(after, before)
+
     def test_opencypher_export_files_consistent(self):
         """Verify exported OpenCypher CSVs exist and match mock_graph_nodes.json counts."""
         graph_data = load_graph_data()
         opencypher_dir = os.path.join(os.path.dirname(DATA_PATH), "opencypher")
-        for fname in ("datasets.csv", "libguides.csv", "platforms.csv", "specialists.csv", "edges.csv", "seed_graph.cypher"):
+        for fname in ("datasets.csv", "libguides.csv", "platforms.csv", "specialists.csv", "programs.csv", "edges.csv", "seed_graph.cypher"):
             self.assertTrue(os.path.exists(os.path.join(opencypher_dir, fname)), f"Missing {fname}")
 
         with open(os.path.join(opencypher_dir, "datasets.csv"), "r", encoding="utf-8") as f:

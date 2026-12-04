@@ -395,8 +395,7 @@
         -0.041486140340566635,
         -0.03508826345205307,
         -0.03262276202440262
-      ],
-      "upvotes": 2
+      ]
     },
     {
       "id": "clio_965_polls",
@@ -3583,8 +3582,7 @@
         -0.03775947540998459,
         0.04532233253121376,
         0.0007071683066897094
-      ],
-      "upvotes": 1
+      ]
     },
     {
       "id": "cdp_l2_voter",
@@ -3984,8 +3982,7 @@
         0.04581673815846443,
         -0.02023409865796566,
         0.00020299924653954804
-      ],
-      "upvotes": 1
+      ]
     },
     {
       "id": "cdp_ipums_census",
@@ -5588,6 +5585,13 @@
         "Data of the Earth",
         "Columbia CIESIN Data Catalog"
       ],
+      "mentions_datasets": [
+        "dataset_ciesin_earth",
+        "open_nasa_climate",
+        "open_amazon_biodiversity"
+      ],
+      "upvotes": 0,
+      "downvotes": 0,
       "embedding": [
         -0.06709215044975281,
         -0.00914829783141613,
@@ -5986,6 +5990,11 @@
         "R Tab",
         "Rafael A. Irizarry Bio-Stats"
       ],
+      "mentions_datasets": [
+        "cdp_hcup"
+      ],
+      "upvotes": 0,
+      "downvotes": 0,
       "embedding": [
         0.028340203687548637,
         0.033165235072374344,
@@ -6380,6 +6389,11 @@
       "program": "Research Data Services (RDS)",
       "url": "https://guides.library.columbia.edu/numeric/home",
       "language": "English",
+      "mentions_datasets": [
+        "clio_965_numeric"
+      ],
+      "upvotes": 0,
+      "downvotes": 0,
       "embedding": [
         -0.037578023970127106,
         -0.03932065889239311,
@@ -6774,6 +6788,11 @@
       "program": "Political Science & RDS",
       "url": "https://guides.library.columbia.edu/opinionpolldata",
       "language": "English",
+      "mentions_datasets": [
+        "clio_965_polls"
+      ],
+      "upvotes": 0,
+      "downvotes": 0,
       "embedding": [
         -0.04506709426641464,
         0.005470832344144583,
@@ -7168,6 +7187,14 @@
       "program": "Political Science & CPRC",
       "url": "https://guides.library.columbia.edu/ElectionData/",
       "language": "English",
+      "mentions_datasets": [
+        "open_india_election",
+        "clio_965_elections",
+        "cdp_l2_voter",
+        "cdp_ipums_census"
+      ],
+      "upvotes": 0,
+      "downvotes": 0,
       "embedding": [
         -0.031075477600097656,
         -0.013738252222537994,
@@ -7562,6 +7589,13 @@
       "program": "Research Data Services (RDS)",
       "url": "https://library.columbia.edu/services/subject-guides.html#data",
       "language": "English",
+      "mentions_datasets": [
+        "clio_965_numeric",
+        "cdp_geospatial_eric",
+        "cdp_text_moacir"
+      ],
+      "upvotes": 0,
+      "downvotes": 0,
       "embedding": [
         -0.005030886270105839,
         0.028129585087299347,
@@ -7956,6 +7990,11 @@
       "program": "Business School",
       "url": "https://library.columbia.edu/services/subject-guides.html#business",
       "language": "English",
+      "mentions_datasets": [
+        "clio_965_numeric"
+      ],
+      "upvotes": 0,
+      "downvotes": 0,
       "embedding": [
         9.817656064114999e-06,
         -0.026468347758054733,
@@ -8350,6 +8389,11 @@
       "program": "Math & Statistics Department",
       "url": "https://library.columbia.edu/services/subject-guides.html#math-statistics",
       "language": "English",
+      "mentions_datasets": [
+        "clio_965_numeric"
+      ],
+      "upvotes": 0,
+      "downvotes": 0,
       "embedding": [
         -0.028206929564476013,
         -0.020390305668115616,

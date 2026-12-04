@@ -1,0 +1,8 @@
+id:ID,name:string,:LABEL
+prog_business_school,Business School,AcademicProgram
+prog_math_statistics_department,Math & Statistics Department,AcademicProgram
+prog_medical_campus,Medical Campus,AcademicProgram
+prog_political_science_cprc,Political Science & CPRC,AcademicProgram
+prog_political_science_rds,Political Science & RDS,AcademicProgram
+prog_research_data_services_rds,Research Data Services (RDS),AcademicProgram
+prog_sipa_mpa_esp,SIPA MPA-ESP,AcademicProgram

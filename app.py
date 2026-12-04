@@ -122,7 +122,8 @@ STOPWORDS = {'i', 'need', 'for', 'in', 'of', 'the', 'a', 'an', 'and', 'to', 'on'
 def extract_query_keywords(query_str):
     return set(w for w in re.findall(r'\w+', str(query_str).lower()) if w not in STOPWORDS and len(w) > 1)
 
-def compute_hybrid_score(query_tokens, query_vec, item):
+def _score_components(query_tokens, query_vec, item):
+    """Returns (unclipped_total, display_score, sem_score) for ranking without ceiling ties."""
     sem_score = cosine_similarity(query_vec, item.get("embedding", []))
     title_lower = item.get("title", "").lower()
     desc_lower = item.get("description", "").lower()
@@ -136,8 +137,14 @@ def compute_hybrid_score(query_tokens, query_vec, item):
     downvotes = item.get("downvotes", 0)
     fb_boost = min(0.04, max(-0.04, (upvotes - downvotes) * 0.003))
 
-    adjusted_score = min(0.999, round(sem_score + kw_boost + fb_boost, 4))
-    return adjusted_score, round(sem_score, 4)
+    unclipped_total = sem_score + kw_boost + fb_boost
+    adjusted_score = min(0.999, round(unclipped_total, 4))
+    return unclipped_total, adjusted_score, round(sem_score, 4)
+
+
+def compute_hybrid_score(query_tokens, query_vec, item):
+    _, adjusted_score, sem_score = _score_components(query_tokens, query_vec, item)
+    return adjusted_score, sem_score
 
 @app.route("/api/search", methods=["POST"])
 def search():
@@ -152,14 +159,13 @@ def search():
     query_vec = get_embedding_model().encode(query_prefix + query).tolist()
     query_tokens = extract_query_keywords(query)
 
-    candidates = []
+    scored_candidates = []
 
     # Search Datasets
     for ds in graph_data.get("datasets", []):
         if ds.get("embedding"):
-            adjusted_score, raw_score = compute_hybrid_score(query_tokens, query_vec, ds)
-
-            candidates.append({
+            unclipped_score, adjusted_score, raw_score = _score_components(query_tokens, query_vec, ds)
+            scored_candidates.append((unclipped_score, {
                 "id": ds["id"],
                 "type": "Dataset",
                 "score": adjusted_score,
@@ -175,13 +181,13 @@ def search():
                 "project_permissions": ds.get("project_permissions", []),
                 "upvotes": ds.get("upvotes", 0),
                 "downvotes": ds.get("downvotes", 0)
-            })
+            }))
 
     # Search Libguides
     for lg in graph_data.get("libguides", []):
         if lg.get("embedding"):
-            adjusted_score, raw_score = compute_hybrid_score(query_tokens, query_vec, lg)
-            candidates.append({
+            unclipped_score, adjusted_score, raw_score = _score_components(query_tokens, query_vec, lg)
+            scored_candidates.append((unclipped_score, {
                 "id": lg["id"],
                 "type": "Libguide",
                 "score": adjusted_score,
@@ -191,10 +197,14 @@ def search():
                 "program": lg.get("program"),
                 "url": lg.get("url", ""),
                 "key_sections": lg.get("key_sections", []),
-                "language": lg.get("language", "English")
-            })
+                "language": lg.get("language", "English"),
+                "upvotes": lg.get("upvotes", 0),
+                "downvotes": lg.get("downvotes", 0)
+            }))
 
-    candidates.sort(key=lambda x: x["score"], reverse=True)
+    # Break ceiling (0.999) ties mathematically by unclipped total then raw cosine similarity
+    scored_candidates.sort(key=lambda pair: (pair[0], pair[1]["raw_score"]), reverse=True)
+    candidates = [item for _, item in scored_candidates]
     top_match = candidates[0] if candidates else None
 
     neptune_context = {}
@@ -213,14 +223,14 @@ def search():
 
 @app.route("/api/feedback", methods=["POST"])
 def user_feedback():
-    """AI CoP User Feedback Loop API (Upvote / Downvote ranking refinement)."""
+    """AI CoP User Feedback Loop API (Upvote / Downvote ranking refinement for datasets & libguides)."""
     payload = request.get_json() or {}
     item_id = payload.get("id")
     vote_type = payload.get("vote") # "upvote" or "downvote"
 
     graph_data = load_graph_data()
-    datasets = graph_data.get("datasets", [])
-    item = next((d for d in datasets if d["id"] == item_id), None)
+    all_items = graph_data.get("datasets", []) + graph_data.get("libguides", [])
+    item = next((entry for entry in all_items if entry["id"] == item_id), None)
 
     if item:
         if vote_type == "upvote":
@@ -228,7 +238,7 @@ def user_feedback():
         elif vote_type == "downvote":
             item["downvotes"] = item.get("downvotes", 0) + 1
         save_graph_data(graph_data)
-        return jsonify({"status": "success", "id": item_id, "upvotes": item.get("upvotes"), "downvotes": item.get("downvotes")})
+        return jsonify({"status": "success", "id": item_id, "upvotes": item.get("upvotes", 0), "downvotes": item.get("downvotes", 0)})
 
     return jsonify({"error": "Item not found"}), 404
 
@@ -262,6 +272,8 @@ def get_graph():
 
     platforms = set()
     specialists = set()
+    programs = set()
+    dataset_ids = {ds["id"] for ds in graph_data.get("datasets", [])}
 
     for ds in graph_data.get("datasets", []):
         nodes.append({
@@ -292,6 +304,16 @@ def get_graph():
             "type": "Libguide",
             "program": lg.get("program", "General")
         })
+        if lg.get("program"):
+            prg_id = f"prog_{re.sub(r'[^a-z0-9]+', '_', lg['program'].lower()).strip('_')}"
+            if prg_id not in programs:
+                programs.add(prg_id)
+                nodes.append({"id": prg_id, "label": lg["program"], "type": "AcademicProgram"})
+            edges.append({"source": lg["id"], "target": prg_id, "relationship": "TARGETS_PROGRAM"})
+
+        for ds_id in lg.get("mentions_datasets", []):
+            if ds_id in dataset_ids:
+                edges.append({"source": lg["id"], "target": ds_id, "relationship": "MENTIONS"})
 
     return jsonify({"nodes": nodes, "edges": edges})
 
@@ -309,14 +331,23 @@ def admin_datasets():
         ds_id = payload.get("id") or f"ds_{int(time.time())}"
         title = payload.get("title")
         description = payload.get("description")
-        platform = payload.get("platform", "CLIO")
+        platform = payload.get("platform", "CLIO Catalog")
         access_level = payload.get("access_level", "Columbia-Licensed")
         manager = payload.get("manager", "")
+        url = payload.get("url", "")
+        index_key = payload.get("index_key", "")
+        language = payload.get("language", "English")
+        project_permissions = payload.get("project_permissions", [])
+        if isinstance(project_permissions, str):
+            project_permissions = [p.strip() for p in project_permissions.split(",") if p.strip()]
 
         if not title or not description:
             return jsonify({"error": "Title and description are required"}), 400
 
         embedding = get_embedding_model().encode(description).tolist()
+        datasets = graph_data.get("datasets", [])
+        existing_idx = next((i for i, d in enumerate(datasets) if d["id"] == ds_id), None)
+        existing_item = datasets[existing_idx] if existing_idx is not None else {}
 
         new_dataset = {
             "id": ds_id,
@@ -325,11 +356,15 @@ def admin_datasets():
             "platform": platform,
             "access_level": access_level,
             "manager": manager,
+            "url": url,
+            "index_key": index_key,
+            "language": language,
+            "project_permissions": project_permissions,
+            "upvotes": existing_item.get("upvotes", 0),
+            "downvotes": existing_item.get("downvotes", 0),
             "embedding": embedding
         }
 
-        datasets = graph_data.get("datasets", [])
-        existing_idx = next((i for i, d in enumerate(datasets) if d["id"] == ds_id), None)
         if existing_idx is not None:
             datasets[existing_idx] = new_dataset
         else:
@@ -361,22 +396,30 @@ def admin_libguides():
         title = payload.get("title")
         description = payload.get("description")
         program = payload.get("program", "General")
+        url = payload.get("url", "")
+        language = payload.get("language", "English")
 
         if not title or not description:
             return jsonify({"error": "Title and description are required"}), 400
 
         embedding = get_embedding_model().encode(description).tolist()
+        libguides = graph_data.get("libguides", [])
+        existing_idx = next((i for i, l in enumerate(libguides) if l["id"] == lg_id), None)
+        existing_item = libguides[existing_idx] if existing_idx is not None else {}
 
         new_libguide = {
             "id": lg_id,
             "title": title,
             "description": description,
             "program": program,
+            "url": url,
+            "language": language,
+            "mentions_datasets": existing_item.get("mentions_datasets", []),
+            "upvotes": existing_item.get("upvotes", 0),
+            "downvotes": existing_item.get("downvotes", 0),
             "embedding": embedding
         }
 
-        libguides = graph_data.get("libguides", [])
-        existing_idx = next((i for i, l in enumerate(libguides) if l["id"] == lg_id), None)
         if existing_idx is not None:
             libguides[existing_idx] = new_libguide
         else:
@@ -409,8 +452,15 @@ def trigger_live_ingestion():
         r_item["embedding"] = get_embedding_model().encode(r_item["description"]).tolist()
         idx = next((i for i, d in enumerate(existing_ds) if d["id"] == r_item["id"]), None)
         if idx is not None:
+            # Preserve existing RLHF votes and language across ingestion syncs
+            r_item["upvotes"] = existing_ds[idx].get("upvotes", 0)
+            r_item["downvotes"] = existing_ds[idx].get("downvotes", 0)
+            r_item.setdefault("language", existing_ds[idx].get("language", "English"))
             existing_ds[idx] = r_item
         else:
+            r_item.setdefault("upvotes", 0)
+            r_item.setdefault("downvotes", 0)
+            r_item.setdefault("language", "English")
             existing_ds.append(r_item)
         synced_count += 1
 
