@@ -511,10 +511,34 @@ async function loadAdminLibguides() {
   }
 }
 
+// Shared helper attaching X-Admin-Key when server enforces admin auth
+async function adminFetch(url, options = {}) {
+  const buildHeaders = () => {
+    const key = sessionStorage.getItem('autoclio_admin_key') || '';
+    return {
+      ...(options.headers || {}),
+      ...(key ? { 'X-Admin-Key': key } : {})
+    };
+  };
+  let res = await fetch(url, { ...options, headers: buildHeaders() });
+  if (res.status === 401) {
+    const entered = window.prompt('Admin API key required for catalog modifications:');
+    if (entered) {
+      sessionStorage.setItem('autoclio_admin_key', entered.trim());
+      res = await fetch(url, { ...options, headers: buildHeaders() });
+    }
+  }
+  return res;
+}
+
 // Delete Handlers
 async function deleteDataset(id) {
   if (!confirm(`Delete dataset ${id}?`)) return;
-  await fetch(`/api/admin/datasets/${id}`, { method: 'DELETE' });
+  const res = await adminFetch(`/api/admin/datasets/${id}`, { method: 'DELETE' });
+  if (!res.ok) {
+    alert('Admin authorization failed.');
+    return;
+  }
   loadAdminDatasets();
   fetchStats();
   loadGraphVisualization();
@@ -522,7 +546,11 @@ async function deleteDataset(id) {
 
 async function deleteLibguide(id) {
   if (!confirm(`Delete libguide ${id}?`)) return;
-  await fetch(`/api/admin/libguides/${id}`, { method: 'DELETE' });
+  const res = await adminFetch(`/api/admin/libguides/${id}`, { method: 'DELETE' });
+  if (!res.ok) {
+    alert('Admin authorization failed.');
+    return;
+  }
   loadAdminLibguides();
   fetchStats();
   loadGraphVisualization();
@@ -534,10 +562,11 @@ async function triggerLiveIngest() {
   logEl.innerText = "Triggering live API connectors (Redivis API, CLIO AI Repository, Springshare API)...\nBuilding vector embeddings...";
 
   try {
-    const res = await fetch('/api/admin/ingest', { method: 'POST' });
+    const res = await adminFetch('/api/admin/ingest', { method: 'POST' });
     const data = await res.json();
 
     logEl.innerText = JSON.stringify(data, null, 2);
+    if (!res.ok) return;
     loadAdminDatasets();
     fetchStats();
     loadGraphVisualization();
@@ -584,6 +613,7 @@ async function handleModalSubmit(e) {
   e.preventDefault();
   const type = document.getElementById('modal-node-type').value;
 
+  let res;
   if (type === 'dataset') {
     const payload = {
       title: document.getElementById('modal-input-title').value,
@@ -595,7 +625,7 @@ async function handleModalSubmit(e) {
       index_key: document.getElementById('modal-input-index-key').value,
       project_permissions: document.getElementById('modal-input-permissions').value
     };
-    await fetch('/api/admin/datasets', {
+    res = await adminFetch('/api/admin/datasets', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
@@ -607,11 +637,16 @@ async function handleModalSubmit(e) {
       program: document.getElementById('modal-input-program').value,
       url: document.getElementById('modal-input-url').value
     };
-    await fetch('/api/admin/libguides', {
+    res = await adminFetch('/api/admin/libguides', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
     });
+  }
+
+  if (!res.ok) {
+    alert('Admin authorization failed.');
+    return;
   }
 
   closeModal();

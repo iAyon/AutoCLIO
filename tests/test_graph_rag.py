@@ -230,6 +230,30 @@ class TestAutoCLIOGraph(unittest.TestCase):
         after = next(d for d in load_graph_data()["datasets"] if d["id"] == "cdp_hcup")["upvotes"]
         self.assertEqual(after, before)
 
+    def test_admin_auth_enforcement(self):
+        """Verify ADMIN_API_KEY enforces X-Admin-Key on mutating admin routes while leaving GET reads open."""
+        prev_key = os.environ.get("ADMIN_API_KEY")
+        os.environ["ADMIN_API_KEY"] = "secret-test-key"
+        try:
+            self.assertEqual(self.app.get("/api/admin/datasets").status_code, 200)
+            self.assertEqual(self.app.post("/api/admin/datasets", json={"title": "A", "description": "B"}).status_code, 401)
+            self.assertEqual(self.app.delete("/api/admin/datasets/cdp_hcup").status_code, 401)
+            self.assertEqual(self.app.post("/api/admin/ingest").status_code, 401)
+
+            ok = self.app.post(
+                "/api/admin/datasets",
+                json={"id": "auth_tmp_ds", "title": "Auth DS", "description": "Authorized add"},
+                headers={"X-Admin-Key": "secret-test-key"},
+            )
+            self.assertEqual(ok.status_code, 200)
+            del_ok = self.app.delete("/api/admin/datasets/auth_tmp_ds", headers={"X-Admin-Key": "secret-test-key"})
+            self.assertEqual(del_ok.status_code, 200)
+        finally:
+            if prev_key is None:
+                os.environ.pop("ADMIN_API_KEY", None)
+            else:
+                os.environ["ADMIN_API_KEY"] = prev_key
+
     def test_opencypher_export_files_consistent(self):
         """Verify exported OpenCypher CSVs exist and match mock_graph_nodes.json counts."""
         graph_data = load_graph_data()

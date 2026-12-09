@@ -1,6 +1,7 @@
+import hmac
+import json
 import os
 import sys
-import json
 import time
 import numpy as np
 from flask import Flask, request, jsonify, send_from_directory
@@ -102,7 +103,8 @@ def get_stats():
         "restricted_datasets": restricted_count,
         "platforms": platforms,
         "embedding_model": EMBEDDING_MODEL_NAME,
-        "compute_mode": compute_mode
+        "compute_mode": compute_mode,
+        "admin_auth_required": bool(os.getenv("ADMIN_API_KEY", "").strip())
     })
 
 @app.route("/api/compute", methods=["GET", "POST"])
@@ -318,6 +320,17 @@ def get_graph():
     return jsonify({"nodes": nodes, "edges": edges})
 
 # ==================== ADMIN APIs ====================
+def _require_admin_auth():
+    """Enforces X-Admin-Key on mutating admin routes when ADMIN_API_KEY is configured."""
+    expected = os.getenv("ADMIN_API_KEY", "").strip()
+    if not expected:
+        return None
+    provided = request.headers.get("X-Admin-Key", "").strip()
+    if not provided or not hmac.compare_digest(provided, expected):
+        return jsonify({"error": "Unauthorized: valid X-Admin-Key required for admin mutations"}), 401
+    return None
+
+
 @app.route("/api/admin/datasets", methods=["GET", "POST"])
 def admin_datasets():
     graph_data = load_graph_data()
@@ -327,6 +340,9 @@ def admin_datasets():
         return jsonify(clean_ds)
 
     if request.method == "POST":
+        auth_err = _require_admin_auth()
+        if auth_err:
+            return auth_err
         payload = request.get_json() or {}
         ds_id = payload.get("id") or f"ds_{int(time.time())}"
         title = payload.get("title")
@@ -376,6 +392,9 @@ def admin_datasets():
 
 @app.route("/api/admin/datasets/<ds_id>", methods=["DELETE"])
 def delete_dataset(ds_id):
+    auth_err = _require_admin_auth()
+    if auth_err:
+        return auth_err
     graph_data = load_graph_data()
     datasets = [d for d in graph_data.get("datasets", []) if d["id"] != ds_id]
     graph_data["datasets"] = datasets
@@ -391,6 +410,9 @@ def admin_libguides():
         return jsonify(clean_lg)
 
     if request.method == "POST":
+        auth_err = _require_admin_auth()
+        if auth_err:
+            return auth_err
         payload = request.get_json() or {}
         lg_id = payload.get("id") or f"lg_{int(time.time())}"
         title = payload.get("title")
@@ -431,6 +453,9 @@ def admin_libguides():
 
 @app.route("/api/admin/libguides/<lg_id>", methods=["DELETE"])
 def delete_libguide(lg_id):
+    auth_err = _require_admin_auth()
+    if auth_err:
+        return auth_err
     graph_data = load_graph_data()
     libguides = [l for l in graph_data.get("libguides", []) if l["id"] != lg_id]
     graph_data["libguides"] = libguides
@@ -439,6 +464,9 @@ def delete_libguide(lg_id):
 
 @app.route("/api/admin/ingest", methods=["POST"])
 def trigger_live_ingestion():
+    auth_err = _require_admin_auth()
+    if auth_err:
+        return auth_err
     from src.redivis_connector import RedivisAPIConnector
 
     graph_data = load_graph_data()
