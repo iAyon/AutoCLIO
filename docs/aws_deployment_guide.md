@@ -1,8 +1,9 @@
 # Live AWS Production Application
 
-🌐 **Public AWS App Runner URL**: **[https://bwjbnvzhui.us-east-1.awsapprunner.com](https://bwjbnvzhui.us-east-1.awsapprunner.com)**
+🌐 **Public AWS App Runner URL**: **[https://hrpjjwa3wf.us-east-1.awsapprunner.com](https://hrpjjwa3wf.us-east-1.awsapprunner.com)**
 🗄️ **AWS Neptune Endpoint**: `https://columbia-library-neptune.cluster-ckj0wuc0o6zy.us-east-1.neptune.amazonaws.com:8182`
-🔄 **Auto-Deployments**: Enabled (Every `git push` to `main` automatically deploys live to AWS).
+🐳 **ECR Image Repository**: `682033467946.dkr.ecr.us-east-1.amazonaws.com/autoclio:latest` (built via AWS CodeBuild project `autoclio-docker-build`)
+🔐 **Admin Portal Guard**: `ADMIN_API_KEY` is enforced on `/api/admin/*` writes/deletes (`GET` reads & `/api/feedback` remain open for sandbox demos).
 
 ---
 
@@ -85,7 +86,7 @@ This guide details how to deploy the **AutoCLIO** application and Knowledge Grap
 
 ## Phase 3: Push Docker Image to Amazon ECR
 
-> **Runtime Note:** `Dockerfile` installs `requirements-ml.txt` (including `sentence-transformers`) so the image can rebuild embeddings at build time and runs `gunicorn --bind 0.0.0.0:5000 --workers 1 --threads 4 --timeout 120 app:app`. AWS App Runner's Python buildpack uses slim `requirements.txt` + precomputed vectors in `data/mock_graph_nodes.json` (falling back safely to `FallbackEmbeddingModel`). Add authentication in front of `/api/admin/*` routes before exposing them publicly.
+> **Runtime Note:** `Dockerfile` installs CPU-only PyTorch + `requirements-ml.txt` (including `sentence-transformers`), caches `BAAI/bge-small-en-v1.5` during build, and runs `gunicorn --bind 0.0.0.0:5000 --workers 1 --threads 4 --timeout 120 app:app`. AWS App Runner deploys this ECR container image directly (`ServiceName: autoclio`) with `ADMIN_API_KEY` guarding `/api/admin/*` write routes.
 
 1. **Create ECR Repository**:
    ```bash

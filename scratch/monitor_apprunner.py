@@ -2,7 +2,7 @@ import time
 import subprocess
 import json
 
-SERVICE_ARN = "arn:aws:apprunner:us-east-1:682033467946:service/columbia-library-datagraph/3e1150fa28484ae3af7f02f3b51d35d1"
+SERVICE_ARN = "arn:aws:apprunner:us-east-1:682033467946:service/autoclio/6f03cff234a34bdbaf10c02453615149"
 
 def get_status():
     cmd = ["aws", "apprunner", "describe-service", "--service-arn", SERVICE_ARN, "--region", "us-east-1"]

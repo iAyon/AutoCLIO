@@ -32,6 +32,7 @@ python -m unittest -v tests/test_graph_rag.py
 ```
 Open **[http://localhost:5000](http://localhost:5000)** (or `http://127.0.0.1:5000`).  
 * First query/startup loads `BAAI/bge-small-en-v1.5` from Hugging Face (cached locally afterwards). If `sentence-transformers` is unavailable, `app.py` falls back cleanly to `FallbackEmbeddingModel` (384-d hashed word vector).
+* Live AWS App Runner sandbox URL: **[https://hrpjjwa3wf.us-east-1.awsapprunner.com](https://hrpjjwa3wf.us-east-1.awsapprunner.com)** (built from `Dockerfile` via CodeBuild `autoclio-docker-build` $\rightarrow$ ECR `autoclio:latest`, with `ADMIN_API_KEY` protecting `/api/admin/*` mutations; see `docs/aws_deployment_guide.md`).
 
 ### Repository File Map
 
@@ -62,6 +63,7 @@ Open **[http://localhost:5000](http://localhost:5000)** (or `http://127.0.0.1:50
 | `REDIVIS_API_TOKEN` | **Yes** (`src/redivis_connector.py`) | Triggers `redivis.current_user()` SDK check if set; unset runs in offline schema mode. |
 | `HF_TOKEN` | Hugging Face libs (optional) | Silences unauthenticated HF Hub rate-limit warnings when loading `BAAI/bge-small-en-v1.5`. |
 | `COMPUTE_MODE`, `OPENAI_API_KEY` | **No** (placeholder in `.env.example`) | `app.py` manages compute mode in memory (`Cloud LLM` vs `Local Compute LLM`) and does not yet call OpenAI/Bedrock/Ollama. |
+| `ADMIN_API_KEY` | **Yes** (`app.py`) | When set (as on AWS App Runner), requires matching `X-Admin-Key` header on mutating `/api/admin/*` routes (`POST`/`DELETE`). Unset locally allows zero-auth local dev. |
 
 ---
 
@@ -274,8 +276,8 @@ Run from the repository root (`AutoCLIO/`):
    `REDIVIS_API_TOKEN` is read strictly from environment variables (never hardcode tokens or personal `@columbia.edu` fallbacks in source). `.env` is ignored in `.gitignore`.
 2. **Whole-File JSON Persistence & Concurrency (`app.py`):**  
    `/api/feedback`, `/api/admin/datasets`, `/api/admin/libguides`, and `/api/admin/ingest` overwrite all of `data/mock_graph_nodes.json` on each request without file locking. Under concurrent traffic this risks lost updates, and container restarts wipe runtime votes.
-3. **Unauthenticated Admin APIs (`app.py`):**  
-   `/api/admin/*` write/delete routes have no server-side auth (`switchRole` in `static/app.js` is client-side only). Gate admin routes before public production deployment.
+3. **Admin Authentication & Live vs Mock Scope:**  
+   Mutating `/api/admin/*` routes (`POST`/`DELETE`) are protected via `ADMIN_API_KEY` (`X-Admin-Key` header) when set in environment variables (enabled on AWS App Runner), while Columbia UNI / CAS SSO is not yet integrated.
 4. **CLI Agents vs. Web Scoring Divergence & `description`-Only Embeddings:**  
    `src/library_agent.py` and `src/graph_rag_agent.py` rank purely by raw cosine similarity (`sem_score`), ignoring keyword boosts and the RLHF `±0.04` cap used in `app.py`. Both `ingest_metadata.py` and `app.py` also embed only `description` rather than `f"{title}. {description}"`.
 5. **Remaining Ontology Edges & Mocked Integrations:**  
