@@ -1,4 +1,4 @@
-name: CI Pipeline - AutoCLIO
+name: CI Pipeline - AutoClioDS
 
 on:
   push:

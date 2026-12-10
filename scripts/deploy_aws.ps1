@@ -6,7 +6,7 @@ Param(
 )
 
 Write-Host "=======================================================" -ForegroundColor Cyan
-Write-Host " AutoCLIO - AWS Deployment Script                      " -ForegroundColor Cyan
+Write-Host " AutoClioDS - AWS Deployment Script                    " -ForegroundColor Cyan
 Write-Host "=======================================================" -ForegroundColor Cyan
 
 $ECR_URL = "$AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com"

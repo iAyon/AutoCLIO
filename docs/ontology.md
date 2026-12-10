@@ -1,6 +1,6 @@
-# AutoCLIO Knowledge Graph Ontology
+# AutoClioDS (CLIO Data) Knowledge Graph Ontology
 
-This document defines the Knowledge Graph schema for the **AutoCLIO** (Columbia Library Data Discovery) project, adapted from the AutoClimDS architecture.
+This document defines the Knowledge Graph schema for **AutoClioDS** (*CLIO Data*), adapted from the AutoClimDS architecture.
 
 ## Nodes (Entities)
 

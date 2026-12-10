@@ -1,10 +1,10 @@
-# AutoCLIO (Columbia Library Knowledge Graph)
+# AutoClioDS (CLIO Data)
 
-This repository ([`iAyon/AutoCLIO`](https://github.com/iAyon/AutoCLIO)) contains the architecture and web platform for **AutoCLIO** (formerly *Columbia Library Data Graph*), a GraphRAG discovery system designed to solve data fragmentation across Columbia University Libraries resources (**CLIO**, **Redivis / Columbia Data Platform**, **Springshare Libguides**, and **open-source datasets**).
+This repository ([`iAyon/AutoCLIO`](https://github.com/iAyon/AutoCLIO)) contains the architecture and web platform for **AutoClioDS** (*CLIO Data* — formerly *AutoCLIO* / *Columbia Library Data Graph*), a GraphRAG discovery system designed to solve data fragmentation across Columbia University Libraries resources (**CLIO**, **Redivis / Columbia Data Platform**, **Springshare Libguides**, and **open-source datasets**).
 
 This architecture adapts the agentic Knowledge Graph (KG) patterns established in the **AutoClimDS** project, upgrading retrieval with dense `BAAI/bge-small-en-v1.5` semantic embeddings, lexical keyword boosting, and a bounded RLHF human-feedback loop (`±0.04`).
 
-> **New to this project?** Start with the full **[`docs/HANDOFF.md`](docs/HANDOFF.md)** runbook for architecture maps, dataset/access routing, contacts, RLHF behavior, script order, status tables, known issues, and troubleshooting.
+> **New to this project?** Start with [`docs/HANDOFF.md`](docs/HANDOFF.md) for the engineering runbook or [`docs/TESTING_GUIDE.md`](docs/TESTING_GUIDE.md) for the internal sandbox testing guide.
 
 ---
 
@@ -29,6 +29,7 @@ Columbia Library affiliates face a fragmented data ecosystem:
 ## Directory Structure
 
 * [`docs/HANDOFF.md`](docs/HANDOFF.md): Complete operational handoff runbook, status table, and known gaps.
+* [`docs/TESTING_GUIDE.md`](docs/TESTING_GUIDE.md): Plain-English internal testing guide for Ray and the Columbia Library research team.
 * [`docs/ontology.md`](docs/ontology.md): Knowledge Graph node/edge schema and export coverage.
 * [`docs/aws_deployment_guide.md`](docs/aws_deployment_guide.md): AWS App Runner, Neptune, ECR, and ECS deployment walkthrough.
 * [`app.py`](app.py): Flask backend serving search, RLHF feedback, graph JSON, and Admin CRUD APIs.
@@ -37,7 +38,7 @@ Columbia Library affiliates face a fragmented data ecosystem:
 * [`src/export_opencypher.py`](src/export_opencypher.py): Exports deterministic OpenCypher CSVs and `seed_graph.cypher` into `data/opencypher/`.
 * [`src/redivis_connector.py`](src/redivis_connector.py), [`src/neptune_client.py`](src/neptune_client.py): Redivis API & AWS Neptune OpenCypher connectors.
 * [`src/library_agent.py`](src/library_agent.py), [`src/graph_rag_agent.py`](src/graph_rag_agent.py): CLI discovery & GraphRAG traversal prototypes.
-* [`tests/test_graph_rag.py`](tests/test_graph_rag.py): Automated non-destructive `unittest` suite (12 tests).
+* [`tests/test_graph_rag.py`](tests/test_graph_rag.py): Automated non-destructive `unittest` suite (13 tests).
 
 ---
 

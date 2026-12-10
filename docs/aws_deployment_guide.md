@@ -9,7 +9,7 @@
 
 # Step-by-Step AWS Deployment Guide
 
-This guide details how to deploy the **AutoCLIO** application and Knowledge Graph onto AWS using **AWS Neptune**, **Amazon ECR**, and **AWS ECS Fargate**.
+This guide details how to deploy **AutoClioDS** (*CLIO Data*) onto AWS using **AWS Neptune**, **Amazon ECR**, **AWS CodeBuild**, and **AWS App Runner / ECS Fargate**.
 
 ---
 
@@ -30,7 +30,7 @@ This guide details how to deploy the **AutoCLIO** application and Knowledge Grap
   |                           AWS ECS FARGATE SERVICE                                |
   |                                                                                  |
   |  +----------------------------------------------------------------------------+  |
-  |  | Docker Container: AutoCLIO (Flask / Gunicorn + BAAI/bge-small-en-v1.5)       |  |
+  |  | Docker Container: AutoClioDS (Flask / Gunicorn + BAAI/bge-small-en-v1.5)     |  |
   |  +----------------------------------------------------------------------------+  |
   +----------------------------------------------------------------------------------+
                                           |

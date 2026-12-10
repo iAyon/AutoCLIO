@@ -1,9 +1,11 @@
-# AutoCLIO — Handoff Runbook
+# AutoClioDS (CLIO Data) — Handoff Runbook
 
-**Repository:** `https://github.com/iAyon/AutoCLIO` *(formerly `ColumbiaLibraryDataGraph` / "Columbia Library Data Graph")*  
+**Platform Name:** `AutoClioDS` — Label: `CLIO Data` *(formerly `AutoCLIO` / `ColumbiaLibraryDataGraph`)*  
+**Repository:** `https://github.com/iAyon/AutoCLIO`  
 **Author:** Ayon Roy  
+**Current Tester (Dec 2026):** Ray *(internal evaluation prior to post-Dec 28 onboarding)*  
 **Date:** December 2026  
-**Purpose:** Operational, architectural, and troubleshooting handoff so an incoming student can run, update, validate, and continue building **AutoCLIO** without prior context.
+**Purpose:** Operational, architectural, and troubleshooting handoff so an incoming student or tester can run, update, validate, and continue building **AutoClioDS** (`CLIO Data`) without prior context.
 
 This project adapts the agentic Knowledge Graph (KG) patterns from **AutoClimDS** to solve data fragmentation across Columbia University Libraries (**CLIO**, **Redivis / Columbia Data Platform**, **Springshare Libguides**, and **open-source datasets**).
 
@@ -32,7 +34,7 @@ python -m unittest -v tests/test_graph_rag.py
 ```
 Open **[http://localhost:5000](http://localhost:5000)** (or `http://127.0.0.1:5000`).  
 * First query/startup loads `BAAI/bge-small-en-v1.5` from Hugging Face (cached locally afterwards). If `sentence-transformers` is unavailable, `app.py` falls back cleanly to `FallbackEmbeddingModel` (384-d hashed word vector).
-* Live AWS App Runner sandbox URL: **[https://hrpjjwa3wf.us-east-1.awsapprunner.com](https://hrpjjwa3wf.us-east-1.awsapprunner.com)** (built from `Dockerfile` via CodeBuild `autoclio-docker-build` $\rightarrow$ ECR `autoclio:latest`, with `ADMIN_API_KEY` protecting `/api/admin/*` mutations; see `docs/aws_deployment_guide.md`).
+* Live AWS App Runner mock-up/sandbox URL (for internal feedback from Ray & the Columbia Library research team): **[https://hrpjjwa3wf.us-east-1.awsapprunner.com](https://hrpjjwa3wf.us-east-1.awsapprunner.com)** (built from `Dockerfile` via CodeBuild `autoclio-docker-build` $\rightarrow$ ECR `autoclio:latest`, with `ADMIN_API_KEY` protecting `/api/admin/*` mutations; see `docs/aws_deployment_guide.md` and `docs/TESTING_GUIDE.md`).
 
 ### Repository File Map
 

@@ -14,7 +14,7 @@ from app import (
 )
 
 
-class TestAutoCLIOGraph(unittest.TestCase):
+class TestAutoClioDSGraph(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         """Snapshot mock_graph_nodes.json so tests never leave dirty votes or CRUD mutations."""
@@ -36,6 +36,11 @@ class TestAutoCLIOGraph(unittest.TestCase):
             with self.app.get(route) as resp:
                 self.assertEqual(resp.status_code, 200, f"Failed route {route}")
                 self.assertGreater(len(resp.data), 100)
+                if route == "/":
+                    html = resp.data.decode("utf-8")
+                    self.assertIn("Auto<span>ClioDS</span>", html)
+                    self.assertIn("CLIO Data |", html)
+                    self.assertNotIn("Columbia Library Knowledge Graph", html)
 
     def test_stats_endpoint(self):
         """Test GET /api/stats returns online status and valid counters."""

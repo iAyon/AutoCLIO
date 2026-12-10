@@ -22,7 +22,7 @@ EMBEDDING_MODEL_NAME = "BAAI/bge-small-en-v1.5"
 # Compute Mode State (AI CoP Local Compute vs Cloud LLM)
 compute_mode = "Cloud LLM (OpenAI GPT-4 / AWS Bedrock)"
 
-print(f"Initializing AutoCLIO Knowledge Graph Engine...")
+print(f"Initializing AutoClioDS (CLIO Data) Engine...")
 class FallbackEmbeddingModel:
     def encode(self, text, **kwargs):
         import hashlib
@@ -524,6 +524,6 @@ def execute_cypher():
 
 if __name__ == "__main__":
     port = int(os.getenv("PORT", 5000))
-    print(f"Starting AutoCLIO Web Application on http://0.0.0.0:{port}")
+    print(f"Starting AutoClioDS Web Application on http://0.0.0.0:{port}")
     app.run(host="0.0.0.0", port=port, debug=False)
 

@@ -1,4 +1,4 @@
-// AutoCLIO Application Controller (AI CoP Architecture)
+// AutoClioDS Application Controller (CLIO Data / AI CoP Architecture)
 
 let currentRole = 'user';
 let currentComputeMode = 'Cloud LLM (OpenAI GPT-4 / AWS Bedrock)';
@@ -514,7 +514,7 @@ async function loadAdminLibguides() {
 // Shared helper attaching X-Admin-Key when server enforces admin auth
 async function adminFetch(url, options = {}) {
   const buildHeaders = () => {
-    const key = sessionStorage.getItem('autoclio_admin_key') || '';
+    const key = sessionStorage.getItem('autocliods_admin_key') || '';
     return {
       ...(options.headers || {}),
       ...(key ? { 'X-Admin-Key': key } : {})
@@ -524,7 +524,7 @@ async function adminFetch(url, options = {}) {
   if (res.status === 401) {
     const entered = window.prompt('Admin API key required for catalog modifications:');
     if (entered) {
-      sessionStorage.setItem('autoclio_admin_key', entered.trim());
+      sessionStorage.setItem('autocliods_admin_key', entered.trim());
       res = await fetch(url, { ...options, headers: buildHeaders() });
     }
   }

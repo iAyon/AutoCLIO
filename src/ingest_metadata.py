@@ -294,7 +294,7 @@ def mock_ingest_libguides():
     return libguides
 
 if __name__ == "__main__":
-    logger.info("Starting Complete AutoCLIO Knowledge Graph Ingestion Pipeline (AI CoP Enhanced)")
+    logger.info("Starting Complete AutoClioDS (CLIO Data) Ingestion Pipeline (AI CoP Enhanced)")
     datasets = mock_ingest_clio() + mock_ingest_redivis()
     libguides = mock_ingest_libguides()
 
