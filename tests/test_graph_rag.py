@@ -109,6 +109,21 @@ class TestAutoClioDSGraph(unittest.TestCase):
         resp_empty = self.app.post("/api/search", json={"query": "   "})
         self.assertEqual(resp_empty.status_code, 400)
 
+    def test_search_low_confidence_rds_fallback(self):
+        """Verify out-of-catalog verbose patron emails avoid false high confidence and trigger RDS fallback."""
+        out_of_scope_query = (
+            "We need full text articles via Elsevier ScienceDirect TDM API insttoken "
+            "for retracted papers in our engineering course project."
+        )
+        resp = self.app.post("/api/search", json={"query": out_of_scope_query})
+        self.assertEqual(resp.status_code, 200)
+        payload = json.loads(resp.data)
+        self.assertEqual(payload.get("confidence_status"), "low_confidence")
+        self.assertTrue(payload.get("no_direct_match"))
+        self.assertIsNotNone(payload.get("recommended_referral"))
+        self.assertIn("subject-guides.html", payload["recommended_referral"]["url"])
+        self.assertLess(payload["top_match"]["score"], payload["confidence_threshold"])
+
     def test_rlhf_bounded_safety_cap(self):
         """Verify RLHF feedback is strictly bounded to [-0.04, +0.04] per dataset."""
         query = "India voter data 2024"

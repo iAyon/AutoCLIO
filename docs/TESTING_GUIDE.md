@@ -38,6 +38,7 @@ Inside the top result card, verify whether the instructions match what a Columbi
 * **Orange Box (`Restricted`):** Warns that CLIO search hides it, lists Data Use Agreement (DUA) steps, and names the custodian.
 * **Blue/Green Box (`Columbia-Licensed` or `Open Access`):** Gives the direct link (and shows **`965DataGate`** if it is a licensed CLIO catalog collection).
 * **Libguide Box:** Links straight to the relevant Columbia Libguide page.
+* **"No Direct Catalog Match" Referral Box (Out-of-Scope Queries):** If your question asks about something not yet indexed in the 22-node sample catalog (for example, ProQuest TDM Studio, Elsevier API tokens, SimaPro/ecoinvent, or Artnet), the app flags **Low Confidence** and routes you to **Columbia Research Data Services (RDS)** instead of pretending an unrelated dataset is a high match.
 
 ### Step C: Try the `👍 Helpful` / `👎` Feedback Buttons
 1. Run any search and click **`👍 Helpful`** (or **`👎`**) on the top match card.

@@ -213,6 +213,24 @@ function renderSearchResults(data) {
 
   const isDataset = topMatch.type === 'Dataset';
   const isRestricted = topMatch.access_level === 'Restricted';
+  const isLowConfidence = data.confidence_status === 'low_confidence';
+
+  if (isLowConfidence && data.recommended_referral) {
+    const ref = data.recommended_referral;
+    container.insertAdjacentHTML('beforeend', `
+      <div class="agent-alert restricted" style="margin-bottom: 1rem; border-left: 4px solid #38bdf8;">
+        <strong><i class="fa-solid fa-compass"></i> NO DIRECT CATALOG MATCH IN CURRENT PROTOTYPE INDEX</strong>
+        <span>Highest candidate score (${(topMatch.score * 100).toFixed(1)}%) is below our ${(data.confidence_threshold * 100).toFixed(1)}% direct-match confidence threshold.</span>
+        <div style="margin-top: 0.5rem; padding: 0.5rem 0.65rem; background: rgba(0,0,0,0.25); border-radius: 6px; font-size: 0.82rem; line-height: 1.45;">
+          <p style="margin: 0 0 0.45rem 0; color: #e2e8f0;">${escapeHtml(ref.reason)}</p>
+          <a href="${escapeHtml(ref.url)}" target="_blank" class="btn btn-sm btn-primary" style="text-decoration: none; font-weight: 600; display: inline-flex; align-items: center; gap: 0.4rem;">
+            <i class="fa-solid fa-user-tie"></i> Contact Research Data Services (RDS) ↗
+          </a>
+        </div>
+      </div>
+      <h4 style="margin: 0.25rem 0 0.6rem 0; color: var(--text-muted); font-size: 0.85rem;">Closest Related References (Low Confidence)</h4>
+    `);
+  }
 
   let alertMarkup = '';
   let directLinkBtn = '';

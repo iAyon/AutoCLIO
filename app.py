@@ -119,21 +119,43 @@ def toggle_compute():
 
 import re
 
-STOPWORDS = {'i', 'need', 'for', 'in', 'of', 'the', 'a', 'an', 'and', 'to', 'on', 'at', 'by', 'is', 'it', 'with', 'from', 'as', 'about', 'get', 'give', 'me', 'want', 'looking'}
+DIRECT_MATCH_MIN_SCORE = 0.725
+
+STOPWORDS = {
+    'i', 'me', 'my', 'we', 'our', 'you', 'your', 'the', 'a', 'an', 'and', 'or', 'but', 'if', 'so', 'as', 'at', 'by',
+    'for', 'from', 'in', 'into', 'of', 'on', 'to', 'with', 'about', 'is', 'are', 'was', 'were', 'be', 'been', 'being',
+    'have', 'has', 'had', 'do', 'does', 'did', 'can', 'could', 'will', 'would', 'should', 'may', 'might', 'must',
+    'this', 'that', 'these', 'those', 'there', 'here', 'what', 'which', 'who', 'where', 'when', 'why', 'how', 'whether',
+    'need', 'want', 'looking', 'find', 'get', 'give', 'use', 'using', 'used', 'work', 'working', 'help', 'know', 'ask',
+    'asking', 'please', 'thank', 'thanks', 'also', 'any', 'some', 'all', 'more', 'most', 'other', 'such', 'like', 'only',
+    'trying', 'hoping', 'wondering', 'specific', 'specifics', 'provide', 'including', 'related', 'recent', 'recently',
+    'current', 'currently', 'new', 'part', 'two', 'three', 'one', 'very', 'well', 'ideal', 'ideally',
+    # Generic catalog & academic email terms that inflate unrelated items on verbose patron queries
+    'data', 'dataset', 'datasets', 'database', 'databases', 'research', 'researcher', 'researchers', 'project', 'study',
+    'studies', 'information', 'question', 'questions', 'resource', 'resources', 'source', 'sources', 'access', 'available',
+    'open', 'historical', 'statistics', 'statistical', 'records', 'reports', 'report', 'collection', 'collections',
+    'columbia', 'university', 'library', 'libraries', 'clio', 'catalog', 'portal', 'system', 'guide', 'guides',
+    'results', 'analysis', 'analyze', 'full', 'level', 'general', 'national', 'international', 'state', 'public',
+    'country', 'countries', 'year', 'years', 'month', 'months', 'ai', 'cop'
+}
 
 def extract_query_keywords(query_str):
     return set(w for w in re.findall(r'\w+', str(query_str).lower()) if w not in STOPWORDS and len(w) > 1)
 
 def _score_components(query_tokens, query_vec, item):
-    """Returns (unclipped_total, display_score, sem_score) for ranking without ceiling ties."""
+    """Returns (unclipped_total, display_score, sem_score) with word-boundary & length-damped keyword boost."""
     sem_score = cosine_similarity(query_vec, item.get("embedding", []))
-    title_lower = item.get("title", "").lower()
+    # Strip internal "(AI CoP)" tag so generic AI mentions don't spuriously boost unrelated corpora
+    title_lower = re.sub(r'\(ai cop\)', '', item.get("title", "").lower())
     desc_lower = item.get("description", "").lower()
 
-    title_matches = sum(1 for t in query_tokens if t in title_lower)
-    desc_matches = sum(1 for t in query_tokens if t in desc_lower)
+    title_matches = sum(1 for t in query_tokens if re.search(rf'\b{re.escape(t)}\b', title_lower))
+    desc_matches = sum(1 for t in query_tokens if re.search(rf'\b{re.escape(t)}\b', desc_lower))
 
-    kw_boost = min((title_matches * 0.08) + (desc_matches * 0.04), 0.25)
+    raw_kw = (title_matches * 0.08) + (desc_matches * 0.04)
+    # Damp keyword inflation on verbose multi-sentence patron queries (>8 distinctive tokens)
+    scale = 1.0 if len(query_tokens) <= 8 else max(0.35, 8.0 / len(query_tokens))
+    kw_boost = min(raw_kw * scale, 0.22)
 
     upvotes = item.get("upvotes", 0)
     downvotes = item.get("downvotes", 0)
@@ -208,6 +230,7 @@ def search():
     scored_candidates.sort(key=lambda pair: (pair[0], pair[1]["raw_score"]), reverse=True)
     candidates = [item for _, item in scored_candidates]
     top_match = candidates[0] if candidates else None
+    has_direct_match = bool(top_match and top_match["score"] >= DIRECT_MATCH_MIN_SCORE)
 
     neptune_context = {}
     if top_match:
@@ -217,6 +240,14 @@ def search():
         "query": query,
         "language": target_lang,
         "compute_mode": compute_mode,
+        "confidence_status": "direct_match" if has_direct_match else "low_confidence",
+        "no_direct_match": not has_direct_match,
+        "confidence_threshold": DIRECT_MATCH_MIN_SCORE,
+        "recommended_referral": {
+            "title": "Columbia Research Data Services (RDS) & Subject Librarians",
+            "url": "https://library.columbia.edu/services/subject-guides.html#data",
+            "reason": "No catalog item met the direct-match confidence threshold in the current prototype index. Contact RDS or your Subject Librarian for custom licensing, vendor TDM tokens, or external microdata."
+        } if not has_direct_match else None,
         "top_match": top_match,
         "all_results": candidates[:6],
         "neptune_graph_context": neptune_context,
